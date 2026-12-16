@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teacher Portal Login - Academic Progress Tracker</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="top-header">
+    <a href="/index.html" class="brand-title">Academic Progress Tracker</a>
+    <a href="/index.html" class="btn btn-header-light btn-sm">Back to Role Selection</a>
+  </header>
+
+  <main class="auth-wrapper">
+    <div class="auth-card">
+      <h1 id="teacherAuthHeading">Teacher Sign In</h1>
+      <p id="teacherAuthSubtitle" class="auth-subtitle">
+        Sign in with your teacher username and password to access your own class.
+      </p>
+
+      <div class="mode-tabs">
+        <button type="button" id="tabSignIn" class="mode-tab active">Sign In</button>
+        <button type="button" id="tabCreateAccount" class="mode-tab">Create Account</button>
+      </div>
+
+      <div id="loginError" class="error-box"></div>
+
+      <form id="loginForm" data-role="TEACHER" novalidate>
+        <div class="form-group">
+          <label for="username">Teacher Username</label>
+          <input type="text" id="username" class="form-control" placeholder="e.g., prof_anita" required />
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" class="form-control" placeholder="Enter password" required />
+        </div>
+
+        <div class="form-group" id="confirmPasswordGroup" style="display: none;">
+          <label for="confirmPassword">Confirm Password</label>
+          <input type="password" id="confirmPassword" class="form-control" placeholder="Re-enter password (min 6 chars)" />
+        </div>
+
+        <button type="submit" id="teacherSubmitBtn" class="btn btn-primary" style="width: 100%;">
+          Sign In as Teacher
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <script src="/js/login.js"></script>
+</body>
+</html>

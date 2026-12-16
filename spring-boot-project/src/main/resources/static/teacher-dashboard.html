@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teacher Dashboard - Academic Progress Tracker</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div>
+        <div class="sidebar-brand">Teacher Portal</div>
+        <nav class="sidebar-nav">
+          <button class="nav-item active" data-section="overview">Overview</button>
+          <button class="nav-item" data-section="students">Students &amp; Accounts</button>
+          <button class="nav-item" data-section="subjects">Subjects</button>
+          <button class="nav-item" data-section="marks">Marks Entry</button>
+          <button class="nav-item" data-section="attendance">Attendance</button>
+          <button class="nav-item" data-section="semesters">Semester &amp; GPA</button>
+          <button class="nav-item" data-section="remarks">Remarks</button>
+        </nav>
+      </div>
+      <div class="sidebar-footer">
+        <div class="sidebar-user-meta">
+          Signed in as <strong id="teacherUsername">teacher</strong>
+        </div>
+        <button id="logoutBtn" class="btn btn-sidebar-logout btn-sm">Logout</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="dash-topbar">
+        <strong id="pageTitle">Teacher Dashboard · Overview</strong>
+      </header>
+
+      <main class="dash-content">
+        <div id="globalError" class="error-box"></div>
+        <div id="globalSuccess" class="success-box"></div>
+
+        <!-- Section 1: Overview -->
+        <section id="sec-overview" class="dash-section">
+          <div class="kpi-grid">
+            <div class="panel kpi-blue">
+              <div class="kpi-label">Total Students</div>
+              <div id="kpiTotal" class="kpi-value tabular-nums" style="color: #1d4ed8;">0</div>
+              <div class="kpi-sub">In your class</div>
+            </div>
+            <div class="panel kpi-indigo">
+              <div class="kpi-label">Class Average</div>
+              <div id="kpiAvg" class="kpi-value tabular-nums" style="color: #4338ca;">0%</div>
+              <div class="kpi-sub">Across recorded assessments</div>
+            </div>
+            <div class="panel kpi-emerald">
+              <div class="kpi-label">Top Performer</div>
+              <div id="kpiTop" class="kpi-value" style="font-size: 18px; color: #15803d;">-</div>
+              <div id="kpiTopSub" class="kpi-sub">-</div>
+            </div>
+            <div class="panel kpi-rose">
+              <div class="kpi-label">Needs Attention</div>
+              <div id="kpiAttention" class="kpi-value tabular-nums" style="color: var(--red);">0</div>
+              <div class="kpi-sub">Score &lt;40% or Attendance &lt;75%</div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2 style="font-size: 17px; margin-bottom: 14px;">Students Needing Attention</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>USN</th>
+                    <th>Student Name</th>
+                    <th>Overall %</th>
+                    <th>Attendance</th>
+                    <th>Weak Subjects (&lt;40%)</th>
+                  </tr>
+                </thead>
+                <tbody id="attentionTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 2: Students & Accounts -->
+        <section id="sec-students" class="dash-section" style="display: none;">
+          <div class="panel">
+            <h2 id="studentFormTitle" style="font-size: 17px; margin-bottom: 14px;">Create Student Account</h2>
+            <form id="studentForm" novalidate>
+              <input type="hidden" id="editStudentId" />
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="stuName">Full Name</label>
+                  <input type="text" id="stuName" class="form-control" placeholder="e.g., Ananya Rao" required />
+                </div>
+                <div class="form-group">
+                  <label for="stuRoll">USN / Roll Number</label>
+                  <input type="text" id="stuRoll" class="form-control" placeholder="e.g., 1RV22CS014" required />
+                </div>
+                <div class="form-group">
+                  <label for="stuClass">Branch / Class</label>
+                  <input type="text" id="stuClass" class="form-control" placeholder="e.g., Computer Science (CSE)" required />
+                </div>
+                <div class="form-group" id="stuUserWrap">
+                  <label for="stuUsername">Login Username</label>
+                  <input type="text" id="stuUsername" class="form-control" placeholder="e.g., ananya" required />
+                </div>
+                <div class="form-group" id="stuPassWrap">
+                  <label for="stuPassword">Initial Password (min 6 chars)</label>
+                  <input type="text" id="stuPassword" class="form-control" placeholder="Set initial password" required />
+                </div>
+              </div>
+              <div style="display: flex; gap: 10px;">
+                <button type="submit" class="btn btn-primary">Save Student</button>
+                <button type="button" id="cancelEditBtn" class="btn btn-outline" style="display: none;">Cancel Edit</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Inline Reset Password Panel -->
+          <div id="resetPasswordPanel" class="inline-action-box" style="display: none;">
+            <h3 style="font-size: 16px; margin-bottom: 10px;">
+              Reset Password for <span id="resetTargetName"></span>
+            </h3>
+            <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+              <input type="text" id="resetNewPasswordInput" class="form-control" style="max-width: 280px;" placeholder="New password (min 6 chars)" />
+              <button type="button" id="confirmResetBtn" class="btn btn-primary btn-sm">Update Password</button>
+              <button type="button" id="cancelResetBtn" class="btn btn-outline btn-sm">Cancel</button>
+            </div>
+          </div>
+
+          <!-- Inline Delete Confirmation Panel -->
+          <div id="deleteConfirmPanel" class="inline-action-box" style="display: none; border-color: #ef4444; background: #fef2f2;">
+            <h3 style="font-size: 16px; color: var(--red); margin-bottom: 8px;">Confirm Student Removal</h3>
+            <p style="font-size: 14px; margin-bottom: 12px;">
+              Delete <strong id="deleteTargetName"></strong> and all associated marks, attendance, semester records, and remarks?
+            </p>
+            <div style="display: flex; gap: 10px;">
+              <button type="button" id="confirmDeleteBtn" class="btn btn-danger btn-sm">Delete Account</button>
+              <button type="button" id="cancelDeleteBtn" class="btn btn-outline btn-sm">Cancel</button>
+            </div>
+          </div>
+
+          <!-- Student Profile Viewer Card (Photo + USN + Branch + Password) -->
+          <div id="studentProfileModalCard" class="panel" style="display: none; border-color: var(--indigo); background: #f8fafc;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap;">
+              <div style="display: flex; gap: 18px; align-items: center;">
+                <div id="profileViewerAvatar" class="avatar-lg">?</div>
+                <div>
+                  <h3 id="profileViewerName" style="font-size: 20px; color: #1e3a8a;">-</h3>
+                  <p id="profileViewerMeta" style="font-size: 14px; color: var(--muted);"></p>
+                </div>
+              </div>
+              <button type="button" id="closeProfileViewerBtn" class="btn btn-outline btn-sm">Close Profile</button>
+            </div>
+            <div class="info-kv-grid" style="margin-top: 16px;">
+              <div class="info-kv">
+                <div class="info-kv-label">USN / Roll Number</div>
+                <div id="pvUsn" class="info-kv-val tabular-nums">-</div>
+              </div>
+              <div class="info-kv">
+                <div class="info-kv-label">Branch / Class</div>
+                <div id="pvBranch" class="info-kv-val">-</div>
+              </div>
+              <div class="info-kv">
+                <div class="info-kv-label">Login Username</div>
+                <div id="pvUsername" class="info-kv-val">-</div>
+              </div>
+              <div class="info-kv">
+                <div class="info-kv-label">Student Password</div>
+                <div id="pvPassword" class="info-kv-val mono-code">-</div>
+              </div>
+              <div class="info-kv">
+                <div class="info-kv-label">Overall Score &amp; Grade</div>
+                <div id="pvScore" class="info-kv-val tabular-nums">-</div>
+              </div>
+              <div class="info-kv">
+                <div class="info-kv-label">Overall Attendance</div>
+                <div id="pvAttendance" class="info-kv-val tabular-nums">-</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="table-toolbar">
+              <h2 style="font-size: 17px;">Student Records &amp; Login Credentials</h2>
+              <input type="text" id="studentSearch" class="form-control" style="max-width: 280px;" placeholder="Search name, USN, or branch..." />
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th data-sort="rollNumber">Student / USN</th>
+                    <th data-sort="className">Branch</th>
+                    <th data-sort="username">Login &amp; Password</th>
+                    <th data-sort="overallPercentage">Overall %</th>
+                    <th data-sort="grade">Grade</th>
+                    <th data-sort="status">Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="studentsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 3: Subjects -->
+        <section id="sec-subjects" class="dash-section" style="display: none;">
+          <div class="panel">
+            <h2 style="font-size: 17px; margin-bottom: 14px;">Add Subject to Your Class Curriculum</h2>
+            <form id="subjectForm" novalidate>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="subCode">Subject Code</label>
+                  <input type="text" id="subCode" class="form-control" placeholder="e.g., CS401" required />
+                </div>
+                <div class="form-group">
+                  <label for="subName">Subject Name</label>
+                  <input type="text" id="subName" class="form-control" placeholder="e.g., Machine Learning" required />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary">Add Subject</button>
+            </form>
+          </div>
+
+          <div class="panel">
+            <h2 style="font-size: 17px; margin-bottom: 14px;">Your Class Subjects</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Code</th>
+                    <th>Subject Name</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="subjectsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 4: Marks Entry -->
+        <section id="sec-marks" class="dash-section" style="display: none;">
+          <div class="panel">
+            <h2 style="font-size: 17px; margin-bottom: 14px;">Add or Update Exam Marks</h2>
+            <form id="marksForm" novalidate>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="marksStudent">Student</label>
+                  <select id="marksStudent" class="form-control" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="marksSubject">Subject</label>
+                  <select id="marksSubject" class="form-control" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="marksExam">Exam Type</label>
+                  <select id="marksExam" class="form-control" required>
+                    <option value="UNIT_TEST_1">Unit Test 1</option>
+                    <option value="UNIT_TEST_2">Unit Test 2</option>
+                    <option value="MIDTERM">Midterm</option>
+                    <option value="FINAL">Final</option>
+                    <option value="ASSIGNMENT">Assignment</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="marksObtained">Marks Obtained (0–100)</label>
+                  <input type="number" id="marksObtained" class="form-control" min="0" max="100" step="0.5" required />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary">Save Marks</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- Section 5: Attendance -->
+        <section id="sec-attendance" class="dash-section" style="display: none;">
+          <div class="panel">
+            <h2 style="font-size: 17px; margin-bottom: 14px;">Update Subject Attendance (%)</h2>
+            <form id="attendanceForm" novalidate>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="attStudent">Student</label>
+                  <select id="attStudent" class="form-control" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="attSubject">Subject</label>
+                  <select id="attSubject" class="form-control" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="attPercent">Attendance Percentage (0–100)</label>
+                  <input type="number" id="attPercent" class="form-control" min="0" max="100" step="0.5" required />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary">Save Attendance</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- Section 6: Semester & GPA -->
+        <section id="sec-semesters" class="dash-section" style="display: none;">
+          <div class="panel">
+            <div class="table-toolbar" style="margin-bottom: 0;">
+              <div>
+                <h2 style="font-size: 17px;">Student Semester Records &amp; SGPA / CGPA</h2>
+                <p style="font-size: 13px; color: var(--muted);">Select a student to view or update semester-wise credits and marks.</p>
+              </div>
+              <select id="semStudentSelect" class="form-control" style="max-width: 320px;"></select>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="panel kpi-indigo">
+              <div class="kpi-label">Cumulative CGPA</div>
+              <div id="tSemCgpa" class="kpi-value tabular-nums" style="color: #4338ca;">0.00 / 10</div>
+              <div class="kpi-sub">All recorded semesters</div>
+            </div>
+            <div class="panel kpi-blue">
+              <div class="kpi-label">Total Semesters</div>
+              <div id="tSemCount" class="kpi-value tabular-nums" style="color: #1d4ed8;">0</div>
+              <div class="kpi-sub">Completed &amp; active terms</div>
+            </div>
+            <div class="panel kpi-teal">
+              <div class="kpi-label">Total Credits</div>
+              <div id="tSemCredits" class="kpi-value tabular-nums" style="color: #0f766e;">0</div>
+              <div class="kpi-sub">Credit hours evaluated</div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h3 style="font-size: 16px; margin-bottom: 14px;">Add / Update Semester Subject Record</h3>
+            <form id="semesterRecordForm" novalidate>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="semNumber">Semester (1–12)</label>
+                  <input type="number" id="semNumber" class="form-control" min="1" max="12" value="1" required />
+                </div>
+                <div class="form-group">
+                  <label for="semSubCode">Subject Code</label>
+                  <input type="text" id="semSubCode" class="form-control" placeholder="e.g., CS401" required />
+                </div>
+                <div class="form-group">
+                  <label for="semSubName">Subject Name</label>
+                  <input type="text" id="semSubName" class="form-control" placeholder="e.g., Operating Systems" required />
+                </div>
+                <div class="form-group">
+                  <label for="semCredits">Credits</label>
+                  <input type="number" id="semCredits" class="form-control" min="0.5" max="20" step="0.5" value="4" required />
+                </div>
+                <div class="form-group">
+                  <label for="semMarks">Marks (0–100)</label>
+                  <input type="number" id="semMarks" class="form-control" min="0" max="100" step="0.5" required />
+                </div>
+              </div>
+              <button type="submit" class="btn btn-indigo">Save Semester Record</button>
+            </form>
+          </div>
+
+          <div id="tSemFilterRow" class="sem-filter-row"></div>
+          <div id="tSemCardsContainer"></div>
+
+          <!-- Interactive SGPA & CGPA Calculator -->
+          <div class="panel" style="border-color: #c7d2fe; background: #fafbff;">
+            <div class="table-toolbar">
+              <div>
+                <h3 style="font-size: 16px; color: #3730a3;">Interactive SGPA &amp; CGPA Calculator</h3>
+                <p style="font-size: 13px; color: var(--muted);">Simulate semester grades and combine with previous semester credits to preview CGPA.</p>
+              </div>
+              <div style="display: flex; gap: 16px; align-items: center;">
+                <div>
+                  <span style="font-size: 12px; color: var(--muted);">Calculated SGPA: </span>
+                  <strong id="tCalcSgpaOut" class="tabular-nums" style="font-size: 18px; color: #1d4ed8;">0.00</strong>
+                </div>
+                <div>
+                  <span style="font-size: 12px; color: var(--muted);">Projected CGPA: </span>
+                  <strong id="tCalcCgpaOut" class="tabular-nums" style="font-size: 18px; color: #4338ca;">0.00</strong>
+                </div>
+              </div>
+            </div>
+            <div class="form-grid" style="margin-bottom: 14px;">
+              <div class="form-group">
+                <label for="tPrevCgpa">Previous CGPA (optional)</label>
+                <input type="number" id="tPrevCgpa" class="form-control" min="0" max="10" step="0.01" value="0" />
+              </div>
+              <div class="form-group">
+                <label for="tPrevCredits">Previous Total Credits</label>
+                <input type="number" id="tPrevCredits" class="form-control" min="0" step="0.5" value="0" />
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Subject Label</th>
+                    <th>Credits</th>
+                    <th>Marks (0–100)</th>
+                    <th>Grade Point</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="tCalcRowsBody"></tbody>
+              </table>
+            </div>
+            <button type="button" id="tCalcAddRowBtn" class="btn btn-outline btn-sm" style="margin-top: 12px;">+ Add Subject Row</button>
+          </div>
+        </section>
+
+        <!-- Section 7: Remarks -->
+        <section id="sec-remarks" class="dash-section" style="display: none;">
+          <div class="panel">
+            <h2 style="font-size: 17px; margin-bottom: 14px;">Add Teacher Remark</h2>
+            <form id="remarkForm" novalidate>
+              <div class="form-group">
+                <label for="remarkStudent">Student</label>
+                <select id="remarkStudent" class="form-control" required></select>
+              </div>
+              <div class="form-group">
+                <label for="remarkText">Feedback / Remark</label>
+                <textarea id="remarkText" class="form-control" rows="3" placeholder="Enter constructive academic feedback..." required></textarea>
+              </div>
+              <button type="submit" class="btn btn-primary">Post Remark</button>
+            </form>
+          </div>
+
+          <div class="panel">
+            <h2 style="font-size: 17px; margin-bottom: 12px;">Existing Remarks for Selected Student</h2>
+            <div id="remarksList"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/teacher.js"></script>
+</body>
+</html>

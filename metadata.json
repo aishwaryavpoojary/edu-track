@@ -1,0 +1,6 @@
+{
+  "name": "Student Academic Performance and Progress Tracking System",
+  "description": "Role-based college academic tracking portal for teachers and students with BCrypt auth, marks calculation, attendance, remarks, and Chart.js analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

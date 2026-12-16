@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Dashboard - Academic Progress Tracker</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div>
+        <div class="sidebar-brand">Student Portal</div>
+        <nav class="sidebar-nav">
+          <button class="nav-item active" data-section="overview">Overview</button>
+          <button class="nav-item" data-section="profile">Profile</button>
+          <button class="nav-item" data-section="charts">Progress Charts</button>
+          <button class="nav-item" data-section="marks">Subject Marks</button>
+          <button class="nav-item" data-section="semesters">Semester &amp; GPA</button>
+          <button class="nav-item" data-section="remarks">Teacher Remarks</button>
+        </nav>
+      </div>
+      <div class="sidebar-footer">
+        <div class="sidebar-user-meta">
+          Signed in as <strong id="sidebarStudentUser">student</strong>
+        </div>
+        <button id="logoutBtn" class="btn btn-sidebar-logout btn-sm">Logout</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="dash-topbar">
+        <strong id="studentPageTitle">Student Academic Dashboard · Overview</strong>
+      </header>
+
+      <main class="dash-content">
+        <!-- Section 1: Overview (Summary Only) -->
+        <div id="stu-sec-overview" class="stu-section">
+          <div id="weakAlert" class="alert-banner" style="display: none;">
+            <strong>Weak Subject Alert (&lt;40%):</strong>
+            <span id="weakAlertText"></span>
+          </div>
+
+          <section class="panel" style="background: linear-gradient(90deg, #1d4ed8, #4338ca); color: #ffffff; border: none; display: flex; align-items: center; gap: 18px; flex-wrap: wrap;">
+            <div id="overviewAvatar" class="avatar-lg">?</div>
+            <div>
+              <h2 id="stuName" style="font-size: 22px; margin-bottom: 4px; color: #ffffff;">Loading...</h2>
+              <p id="stuMeta" style="font-size: 14px; color: #dbeafe;"></p>
+            </div>
+          </section>
+
+          <div class="kpi-grid">
+            <div class="panel kpi-blue">
+              <div class="kpi-label" style="color: #1e40af;">Overall Percentage</div>
+              <div id="kpiOverall" class="kpi-value tabular-nums" style="color: #1d4ed8;">0%</div>
+              <div id="kpiTotals" class="kpi-sub tabular-nums">0 / 0 marks</div>
+            </div>
+            <div class="panel kpi-emerald">
+              <div class="kpi-label" style="color: #065f46;">Grade &amp; Result</div>
+              <div id="kpiGrade" class="kpi-value">-</div>
+              <div id="kpiStatus" class="kpi-sub">-</div>
+            </div>
+            <div class="panel kpi-indigo">
+              <div class="kpi-label" style="color: #3730a3;">Class Rank</div>
+              <div id="kpiRank" class="kpi-value tabular-nums" style="color: #4338ca;">-</div>
+              <div class="kpi-sub">Standing in your class</div>
+            </div>
+            <div class="panel kpi-teal">
+              <div class="kpi-label" style="color: #115e59;">Overall Attendance</div>
+              <div id="kpiAttendance" class="kpi-value tabular-nums" style="color: #0f766e;">0%</div>
+              <div class="kpi-sub">Target minimum: 75%</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Student Profile (Photo Upload, Details, Change Password) -->
+        <section id="stu-sec-profile" class="stu-section" style="display: none;">
+          <div id="profileError" class="error-box"></div>
+          <div id="profileSuccess" class="success-box"></div>
+
+          <div class="profile-grid">
+            <div class="panel">
+              <h3 style="font-size: 17px; margin-bottom: 14px;">Profile Photo &amp; Academic Identity</h3>
+              <div style="display: flex; align-items: center; gap: 18px; margin-bottom: 18px; flex-wrap: wrap;">
+                <div id="profilePhotoBox" class="avatar-lg" style="border-color: var(--blue);">?</div>
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                  <label for="photoUploadInput" class="btn btn-primary btn-sm" style="cursor: pointer;">
+                    Add / Change Photo
+                  </label>
+                  <input type="file" id="photoUploadInput" accept="image/png,image/jpeg,image/webp" style="display: none;" />
+                  <button type="button" id="removePhotoBtn" class="btn btn-outline btn-sm" style="display: none;">Remove Photo</button>
+                  <span style="font-size: 12px; color: var(--muted);">PNG, JPG, or WEBP up to 1.5 MB</span>
+                </div>
+              </div>
+
+              <div class="info-kv-grid">
+                <div class="info-kv">
+                  <div class="info-kv-label">Full Name</div>
+                  <div id="profName" class="info-kv-val">-</div>
+                </div>
+                <div class="info-kv">
+                  <div class="info-kv-label">USN / Roll Number</div>
+                  <div id="profUsn" class="info-kv-val tabular-nums">-</div>
+                </div>
+                <div class="info-kv">
+                  <div class="info-kv-label">Branch / Class</div>
+                  <div id="profBranch" class="info-kv-val">-</div>
+                </div>
+                <div class="info-kv">
+                  <div class="info-kv-label">Login Username</div>
+                  <div id="profUsername" class="info-kv-val">-</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <h3 style="font-size: 17px; margin-bottom: 14px;">Change Login Password</h3>
+              <form id="changePasswordForm" novalidate>
+                <div class="form-group">
+                  <label for="currPassInput">Current Password</label>
+                  <input type="password" id="currPassInput" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label for="newPassInput">New Password (min 6 characters)</label>
+                  <input type="password" id="newPassInput" class="form-control" required />
+                </div>
+                <div class="form-group">
+                  <label for="confirmNewPassInput">Confirm New Password</label>
+                  <input type="password" id="confirmNewPassInput" class="form-control" required />
+                </div>
+                <button type="submit" class="btn btn-indigo">Update Password</button>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 3: Progress Charts -->
+        <section id="stu-sec-charts" class="stu-section charts-grid" style="display: none;">
+          <div class="panel">
+            <h3 style="font-size: 16px; margin-bottom: 12px;">Performance Trend Across Exams</h3>
+            <canvas id="examTrendChart" height="220"></canvas>
+          </div>
+          <div class="panel">
+            <h3 style="font-size: 16px; margin-bottom: 12px;">Subject-wise Average Marks (%)</h3>
+            <canvas id="subjectBarChart" height="220"></canvas>
+          </div>
+        </section>
+
+        <!-- Section 4: Subject-wise Marks & Attendance Table -->
+        <section id="stu-sec-marks" class="stu-section panel" style="display: none;">
+          <div class="table-toolbar">
+            <h3 style="font-size: 16px;">Subject-wise Marks &amp; Attendance</h3>
+            <input type="text" id="subjectSearch" class="form-control" style="max-width: 260px;" placeholder="Filter subjects..." />
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Subject</th>
+                  <th>Unit Test 1</th>
+                  <th>Unit Test 2</th>
+                  <th>Midterm</th>
+                  <th>Final</th>
+                  <th>Assignment</th>
+                  <th>Average %</th>
+                  <th>Grade</th>
+                  <th>Attendance</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="marksTableBody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Section 5: All Semesters & SGPA / CGPA -->
+        <section id="stu-sec-semesters" class="stu-section" style="display: none;">
+          <div class="kpi-grid">
+            <div class="panel kpi-indigo">
+              <div class="kpi-label" style="color: #3730a3;">Cumulative CGPA</div>
+              <div id="sSemCgpa" class="kpi-value tabular-nums" style="color: #4338ca;">0.00 / 10</div>
+              <div class="kpi-sub">All recorded semesters</div>
+            </div>
+            <div class="panel kpi-blue">
+              <div class="kpi-label" style="color: #1e40af;">Semesters Recorded</div>
+              <div id="sSemCount" class="kpi-value tabular-nums" style="color: #1d4ed8;">0</div>
+              <div class="kpi-sub">Official transcript terms</div>
+            </div>
+            <div class="panel kpi-teal">
+              <div class="kpi-label" style="color: #115e59;">Total Credits</div>
+              <div id="sSemCredits" class="kpi-value tabular-nums" style="color: #0f766e;">0</div>
+              <div class="kpi-sub">Credits completed</div>
+            </div>
+          </div>
+
+          <div id="sSemFilterRow" class="sem-filter-row"></div>
+          <div id="sSemCardsContainer"></div>
+
+          <!-- Interactive SGPA & CGPA Calculator -->
+          <div class="panel" style="border-color: #c7d2fe; background: #fafbff;">
+            <div class="table-toolbar">
+              <div>
+                <h3 style="font-size: 16px; color: #3730a3;">SGPA &amp; CGPA Calculator</h3>
+                <p style="font-size: 13px; color: var(--muted);">Estimate your semester SGPA and combined CGPA using your current marks.</p>
+              </div>
+              <div style="display: flex; gap: 16px; align-items: center;">
+                <div>
+                  <span style="font-size: 12px; color: var(--muted);">Calculated SGPA: </span>
+                  <strong id="sCalcSgpaOut" class="tabular-nums" style="font-size: 18px; color: #1d4ed8;">0.00</strong>
+                </div>
+                <div>
+                  <span style="font-size: 12px; color: var(--muted);">Projected CGPA: </span>
+                  <strong id="sCalcCgpaOut" class="tabular-nums" style="font-size: 18px; color: #4338ca;">0.00</strong>
+                </div>
+              </div>
+            </div>
+            <div class="form-grid" style="margin-bottom: 14px;">
+              <div class="form-group">
+                <label for="sPrevCgpa">Previous CGPA</label>
+                <input type="number" id="sPrevCgpa" class="form-control" min="0" max="10" step="0.01" value="0" />
+              </div>
+              <div class="form-group">
+                <label for="sPrevCredits">Previous Total Credits</label>
+                <input type="number" id="sPrevCredits" class="form-control" min="0" step="0.5" value="0" />
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Subject Label</th>
+                    <th>Credits</th>
+                    <th>Marks (0–100)</th>
+                    <th>Grade Point</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="sCalcRowsBody"></tbody>
+              </table>
+            </div>
+            <button type="button" id="sCalcAddRowBtn" class="btn btn-outline btn-sm" style="margin-top: 12px;">+ Add Subject Row</button>
+          </div>
+        </section>
+
+        <!-- Section 6: Teacher Remarks -->
+        <section id="stu-sec-remarks" class="stu-section panel" style="display: none;">
+          <h3 style="font-size: 16px; margin-bottom: 12px;">Teacher Remarks &amp; Feedback</h3>
+          <div id="studentRemarksList"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/js/common.js"></script>
+  <script src="/js/student.js"></script>
+</body>
+</html>

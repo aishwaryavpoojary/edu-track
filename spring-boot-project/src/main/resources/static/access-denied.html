@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Access Denied - Academic Progress Tracker</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header class="top-header">
+    <a href="/index.html" class="brand-title">Academic Progress Tracker</a>
+    <button id="logoutBtn" class="btn btn-outline btn-sm">Logout</button>
+  </header>
+
+  <main class="auth-wrapper">
+    <div class="auth-card" style="text-align: center;">
+      <h1 style="color: var(--red);">Access Denied (403)</h1>
+      <p class="auth-subtitle">
+        You do not have permission to view this page or perform this action.
+        Student accounts are restricted to read-only access of their own profile.
+      </p>
+      <div style="display: flex; gap: 10px; justify-content: center;">
+        <a href="/student-dashboard.html" class="btn btn-primary">Student Dashboard</a>
+        <a href="/index.html" class="btn btn-outline">Home</a>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/common.js"></script>
+</body>
+</html>
