@@ -10,12 +10,20 @@ interface LoginPageProps {
   onLoginSuccess: (session: SessionState) => void;
 }
 
+interface BootstrapResponse {
+  supabaseConfigured?: boolean;
+  needsAdminSetup: boolean;
+  needsTeacherSetup: boolean;
+  error?: string;
+}
+
 export function LoginPage({ role, onBack, onSwitchRole, onLoginSuccess }: LoginPageProps) {
-  const [teacherMode, setTeacherMode] = useState<'signin' | 'register'>('signin');
+  const [authMode, setAuthMode] = useState<'signin' | 'register'>('signin');
+  const [allowAdminRegister, setAllowAdminRegister] = useState(false);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [checkingSetup, setCheckingSetup] = useState(role === 'TEACHER');
+  const [checkingSetup, setCheckingSetup] = useState(role === 'TEACHER' || role === 'ADMIN');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -24,17 +32,28 @@ export function LoginPage({ role, onBack, onSwitchRole, onLoginSuccess }: LoginP
     setPassword('');
     setConfirmPassword('');
     setUsername('');
+    setAllowAdminRegister(false);
 
-    if (role === 'TEACHER') {
+    if (role === 'TEACHER' || role === 'ADMIN') {
       setCheckingSetup(true);
-      apiRequest<{ needsTeacherSetup: boolean }>('/api/auth/bootstrap-status')
+      apiRequest<BootstrapResponse>('/api/auth/bootstrap-status')
         .then((res) => {
-          setTeacherMode(res.needsTeacherSetup ? 'register' : 'signin');
+          if (role === 'ADMIN') {
+            setAllowAdminRegister(Boolean(res.needsAdminSetup));
+            setAuthMode(res.needsAdminSetup ? 'register' : 'signin');
+          } else {
+            setAuthMode(res.needsTeacherSetup ? 'register' : 'signin');
+          }
         })
-        .catch(() => setTeacherMode('signin'))
+        .catch((err) => {
+          setAuthMode('signin');
+          if (err instanceof ApiError && err.status === 503) {
+            setError(err.message);
+          }
+        })
         .finally(() => setCheckingSetup(false));
     } else {
-      setTeacherMode('signin');
+      setAuthMode('signin');
       setCheckingSetup(false);
     }
   }, [role]);
@@ -53,9 +72,11 @@ export function LoginPage({ role, onBack, onSwitchRole, onLoginSuccess }: LoginP
       return;
     }
 
-    if (role === 'TEACHER' && teacherMode === 'register') {
+    const canRegister = role === 'TEACHER' || (role === 'ADMIN' && allowAdminRegister);
+
+    if (canRegister && authMode === 'register') {
       if (cleanUser.length < 3) {
-        setError('Teacher username must be at least 3 characters.');
+        setError(`${role === 'ADMIN' ? 'Admin' : 'Teacher'} username must be at least 3 characters.`);
         return;
       }
       if (password.length < 6) {
@@ -69,13 +90,14 @@ export function LoginPage({ role, onBack, onSwitchRole, onLoginSuccess }: LoginP
 
       setSubmitting(true);
       try {
-        const res = await apiRequest<SessionState>('/api/auth/register-teacher', {
+        const endpoint = role === 'ADMIN' ? '/api/auth/register-admin' : '/api/auth/register-teacher';
+        const res = await apiRequest<SessionState>(endpoint, {
           method: 'POST',
           body: { username: cleanUser, password },
         });
         onLoginSuccess(res);
       } catch (err) {
-        setError(err instanceof ApiError ? err.message : 'Unable to create teacher account.');
+        setError(err instanceof ApiError ? err.message : 'Unable to create account.');
       } finally {
         setSubmitting(false);
       }
@@ -96,8 +118,16 @@ export function LoginPage({ role, onBack, onSwitchRole, onLoginSuccess }: LoginP
     }
   }
 
+  const isAdmin = role === 'ADMIN';
   const isTeacher = role === 'TEACHER';
-  const isRegistering = isTeacher && teacherMode === 'register';
+  const showRegisterToggle = isTeacher || (isAdmin && allowAdminRegister);
+  const isRegistering = showRegisterToggle && authMode === 'register';
+
+  const roleAccentText = isAdmin
+    ? 'text-indigo-700'
+    : isTeacher
+      ? 'text-blue-700'
+      : 'text-teal-700';
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-slate-50 to-indigo-50 flex flex-col">
@@ -121,36 +151,48 @@ export function LoginPage({ role, onBack, onSwitchRole, onLoginSuccess }: LoginP
       <main className="flex-1 flex items-center justify-center p-6">
         <div className="w-full max-w-md bg-white border border-blue-100 rounded-2xl p-8 shadow-sm">
           <div className="mb-5">
-            <p className={`text-xs font-semibold mb-1 ${isTeacher ? 'text-blue-700' : 'text-teal-700'}`}>
-              {isTeacher ? 'Faculty Administration Portal' : 'Student Read-Only Portal'}
+            <p className={`text-xs font-semibold mb-1 ${roleAccentText}`}>
+              {isAdmin
+                ? 'Institution Administration Portal'
+                : isTeacher
+                  ? 'Faculty Administration Portal'
+                  : 'Student Read-Only Portal'}
             </p>
             <h1 className="font-display text-2xl font-bold text-slate-900">
-              {isTeacher
+              {isAdmin
                 ? isRegistering
-                  ? 'Create Teacher Account'
-                  : 'Teacher Sign In'
-                : 'Student Login'}
+                  ? 'Create Admin Account'
+                  : 'Admin Sign In'
+                : isTeacher
+                  ? isRegistering
+                    ? 'Create Teacher Account'
+                    : 'Teacher Sign In'
+                  : 'Student Login'}
             </h1>
             <p className="text-sm text-slate-600 mt-1">
-              {isTeacher
+              {isAdmin
                 ? isRegistering
-                  ? 'Create your own teacher username and password to manage your class and students.'
-                  : 'Sign in with your teacher username and password to access your students.'
-                : 'Sign in with the username and password set by your teacher.'}
+                  ? 'Set up the initial administrator account for your institution.'
+                  : 'Sign in with your administrator credentials to manage faculty and students.'
+                : isTeacher
+                  ? isRegistering
+                    ? 'Create your own teacher username and password to manage your class and students.'
+                    : 'Sign in with your teacher username and password to access your students.'
+                  : 'Sign in with the username and password set by your teacher.'}
             </p>
           </div>
 
-          {isTeacher && !checkingSetup && (
+          {showRegisterToggle && !checkingSetup && (
             <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-lg mb-5">
               <button
                 type="button"
                 onClick={() => {
-                  setTeacherMode('signin');
+                  setAuthMode('signin');
                   setError('');
                   setConfirmPassword('');
                 }}
                 className={`py-2 text-xs font-semibold rounded-md transition-colors ${
-                  teacherMode === 'signin'
+                  authMode === 'signin'
                     ? 'bg-white text-blue-800 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
@@ -160,11 +202,11 @@ export function LoginPage({ role, onBack, onSwitchRole, onLoginSuccess }: LoginP
               <button
                 type="button"
                 onClick={() => {
-                  setTeacherMode('register');
+                  setAuthMode('register');
                   setError('');
                 }}
                 className={`py-2 text-xs font-semibold rounded-md transition-colors ${
-                  teacherMode === 'register'
+                  authMode === 'register'
                     ? 'bg-white text-blue-800 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
@@ -200,11 +242,13 @@ export function LoginPage({ role, onBack, onSwitchRole, onLoginSuccess }: LoginP
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     placeholder={
-                      isTeacher
-                        ? isRegistering
-                          ? 'Choose a username (e.g., prof_sharma)'
-                          : 'Enter your teacher username'
-                        : 'Enter student username'
+                      isAdmin
+                        ? 'Enter admin username'
+                        : isTeacher
+                          ? isRegistering
+                            ? 'Choose a username (e.g., prof_sharma)'
+                            : 'Enter your teacher username'
+                          : 'Enter student username'
                     }
                     autoComplete="username"
                     className="w-full pl-9 pr-3 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-blue-600"
@@ -257,24 +301,50 @@ export function LoginPage({ role, onBack, onSwitchRole, onLoginSuccess }: LoginP
               >
                 {submitting
                   ? 'Authenticating...'
-                  : isTeacher
+                  : isAdmin
                     ? isRegistering
-                      ? 'Create Teacher Account & Sign In'
-                      : 'Sign In as Teacher'
-                    : 'Sign In as Student'}
+                      ? 'Create Admin Account & Sign In'
+                      : 'Sign In as Admin'
+                    : isTeacher
+                      ? isRegistering
+                        ? 'Create Teacher Account & Sign In'
+                        : 'Sign In as Teacher'
+                      : 'Sign In as Student'}
               </button>
             </form>
           )}
 
-          <div className="mt-6 pt-5 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
-            <span>{role === 'TEACHER' ? 'Are you a student?' : 'Are you a teacher?'}</span>
-            <button
-              type="button"
-              onClick={() => onSwitchRole(role === 'TEACHER' ? 'STUDENT' : 'TEACHER')}
-              className="font-semibold text-blue-700 hover:underline whitespace-nowrap shrink-0"
-            >
-              Switch to {role === 'TEACHER' ? 'Student Login' : 'Teacher Login'}
-            </button>
+          <div className="mt-6 pt-5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <span>Switch portal:</span>
+            <div className="flex items-center gap-3">
+              {role !== 'ADMIN' && (
+                <button
+                  type="button"
+                  onClick={() => onSwitchRole('ADMIN')}
+                  className="font-semibold text-indigo-700 hover:underline whitespace-nowrap shrink-0"
+                >
+                  Admin
+                </button>
+              )}
+              {role !== 'TEACHER' && (
+                <button
+                  type="button"
+                  onClick={() => onSwitchRole('TEACHER')}
+                  className="font-semibold text-blue-700 hover:underline whitespace-nowrap shrink-0"
+                >
+                  Teacher
+                </button>
+              )}
+              {role !== 'STUDENT' && (
+                <button
+                  type="button"
+                  onClick={() => onSwitchRole('STUDENT')}
+                  className="font-semibold text-teal-700 hover:underline whitespace-nowrap shrink-0"
+                >
+                  Student
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </main>

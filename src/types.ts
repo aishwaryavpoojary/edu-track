@@ -1,8 +1,9 @@
-export type UserRole = 'TEACHER' | 'STUDENT';
+export type UserRole = 'ADMIN' | 'TEACHER' | 'STUDENT';
 
 export interface UserInfo {
   username: string;
   role: UserRole;
+  fullName?: string | null;
 }
 
 export interface SessionState {
@@ -14,12 +15,14 @@ export interface Subject {
   id: number;
   code: string;
   name: string;
+  credits?: number;
 }
 
 export interface SubjectRow {
   subjectId: number;
   subjectCode: string;
   subjectName: string;
+  credits?: number;
   UNIT_TEST_1: number | null;
   UNIT_TEST_2: number | null;
   MIDTERM: number | null;
@@ -46,6 +49,7 @@ export interface StudentSummary {
   grade: string;
   status: 'Pass' | 'Fail' | 'Pending';
   overallAttendance: number;
+  hasAttendance?: boolean;
   weakSubjects: string[];
   needsAttention: boolean;
   subjectRows: SubjectRow[];
@@ -108,4 +112,38 @@ export interface SemesterTranscript {
   totalCredits: number;
   totalSemesters: number;
   semesters: SemesterSummary[];
+}
+
+export interface AdminUserItem {
+  id: string;
+  username: string;
+  fullName: string;
+  createdAt: string;
+}
+
+export interface AdminTeacherItem extends AdminUserItem {
+  studentCount: number;
+  subjectCount: number;
+}
+
+export interface AdminStudentItem {
+  id: number;
+  name: string;
+  rollNumber: string;
+  className: string;
+  username: string;
+  teacherUserId: string;
+  teacherUsername: string;
+  overallPercentage: number | null;
+  grade: string;
+}
+
+export interface AdminDashboardData {
+  totalAdmins: number;
+  totalTeachers: number;
+  totalStudents: number;
+  totalSubjects: number;
+  admins: AdminUserItem[];
+  teachers: AdminTeacherItem[];
+  students: AdminStudentItem[];
 }

@@ -333,10 +333,12 @@ export function StudentDashboard({ session, onLogout, onForbidden }: StudentDash
                         <TrendingUp className="w-4 h-4 text-blue-700" />
                       </div>
                       <div className="font-mono-data text-2xl font-bold text-blue-700">
-                        {profile.overallPercentage}%
+                        {profile.totalMax > 0 ? `${profile.overallPercentage}%` : '—'}
                       </div>
                       <div className="text-xs text-slate-600 mt-1 font-mono-data">
-                        {profile.totalObtained} / {profile.totalMax} total marks
+                        {profile.totalMax > 0
+                          ? `${profile.totalObtained} / ${profile.totalMax} total marks`
+                          : 'No marks recorded yet'}
                       </div>
                     </div>
 
@@ -415,12 +417,14 @@ export function StudentDashboard({ session, onLogout, onForbidden }: StudentDash
                       </div>
                       <div
                         className={`font-mono-data text-2xl font-bold ${
-                          profile.overallAttendance < 75 ? 'text-amber-700' : 'text-teal-700'
+                          profile.hasAttendance && profile.overallAttendance < 75 ? 'text-amber-700' : 'text-teal-700'
                         }`}
                       >
-                        {profile.overallAttendance}%
+                        {profile.hasAttendance ? `${profile.overallAttendance}%` : '—'}
                       </div>
-                      <div className="text-xs text-slate-600 mt-1">Minimum target: 75%</div>
+                      <div className="text-xs text-slate-600 mt-1">
+                        {profile.hasAttendance ? 'Minimum target: 75%' : 'Not recorded yet'}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -607,7 +611,13 @@ export function StudentDashboard({ session, onLogout, onForbidden }: StudentDash
                     <p className="text-xs text-slate-500 mb-4">
                       Average score progression from Unit Test 1 through Assignment.
                     </p>
-                    <ExamTrendLineChart examTrend={profile.examTrend} />
+                    {profile.totalMax === 0 ? (
+                      <div className="h-64 flex items-center justify-center text-sm text-slate-500 border border-dashed border-slate-200 rounded-lg">
+                        No exam marks recorded yet.
+                      </div>
+                    ) : (
+                      <ExamTrendLineChart examTrend={profile.examTrend} />
+                    )}
                   </div>
 
                   <div className="bg-white border border-blue-100 rounded-xl p-6 shadow-sm">
@@ -617,10 +627,16 @@ export function StudentDashboard({ session, onLogout, onForbidden }: StudentDash
                     <p className="text-xs text-slate-500 mb-4">
                       Subjects below 40% are flagged in crimson.
                     </p>
-                    <SubjectAverageBarChart
-                      items={subjectChartItems}
-                      datasetLabel="Subject Average (%)"
-                    />
+                    {profile.subjectRows.length === 0 || profile.totalMax === 0 ? (
+                      <div className="h-64 flex items-center justify-center text-sm text-slate-500 border border-dashed border-slate-200 rounded-lg">
+                        No subject marks recorded yet.
+                      </div>
+                    ) : (
+                      <SubjectAverageBarChart
+                        items={subjectChartItems}
+                        datasetLabel="Subject Average (%)"
+                      />
+                    )}
                   </div>
                 </div>
               )}

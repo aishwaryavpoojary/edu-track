@@ -1,4 +1,4 @@
-import { GraduationCap, ShieldCheck } from 'lucide-react';
+import { GraduationCap, ShieldCheck, UserCog } from 'lucide-react';
 import { UserRole } from '../types';
 
 interface LandingPageProps {
@@ -22,7 +22,7 @@ export function LandingPage({ onSelectRole }: LandingPageProps) {
         </span>
       </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-6 py-12 lg:py-16 flex items-center">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-12 lg:py-16 flex items-center">
         <section
           id="portal-roles"
           className="w-full bg-white border border-blue-100 rounded-2xl p-8 lg:p-12 shadow-sm"
@@ -34,11 +34,38 @@ export function LandingPage({ onSelectRole }: LandingPageProps) {
             Student Academic Performance and Progress Tracking System
           </h1>
           <p className="text-base text-slate-600 max-w-2xl leading-relaxed mb-10">
-            Centralized academic tracking for faculty and students. Select your portal below to
-            sign in and access your role-specific dashboard.
+            Centralized academic tracking for administrators, faculty, and students. Select your
+            portal below to sign in and access your role-specific dashboard.
           </p>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {/* Admin Portal Card */}
+            <div className="bg-gradient-to-br from-indigo-50/90 to-slate-50/80 border border-indigo-200 rounded-xl p-6 flex flex-col justify-between gap-6">
+              <div>
+                <div className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-indigo-700 text-white mb-4">
+                  <UserCog className="w-5 h-5" />
+                </div>
+                <div className="text-xs font-semibold text-indigo-700 mb-1">
+                  Institution Administration
+                </div>
+                <h2 className="font-display text-xl font-bold text-slate-900 mb-2">
+                  Admin Portal
+                </h2>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Manage teacher and administrator accounts, oversee student class assignments, and
+                  monitor institution-wide academic records.
+                </p>
+              </div>
+              <div>
+                <button
+                  onClick={() => onSelectRole('ADMIN')}
+                  className="w-full sm:w-auto px-5 py-2.5 text-sm font-semibold text-white bg-indigo-700 rounded-lg hover:bg-indigo-800 transition-colors whitespace-nowrap shrink-0"
+                >
+                  Login as Admin
+                </button>
+              </div>
+            </div>
+
             {/* Teacher Portal Card */}
             <div className="bg-gradient-to-br from-blue-50/90 to-indigo-50/60 border border-blue-200 rounded-xl p-6 flex flex-col justify-between gap-6">
               <div>
@@ -46,7 +73,7 @@ export function LandingPage({ onSelectRole }: LandingPageProps) {
                   <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div className="text-xs font-semibold text-blue-700 mb-1">
-                  Faculty &amp; Administration
+                  Faculty &amp; Class Management
                 </div>
                 <h2 className="font-display text-xl font-bold text-slate-900 mb-2">
                   Teacher Portal

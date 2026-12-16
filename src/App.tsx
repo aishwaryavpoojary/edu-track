@@ -2,23 +2,32 @@ import { useEffect, useState } from 'react';
 import { SessionState, UserRole } from './types';
 import { LandingPage } from './components/LandingPage';
 import { LoginPage } from './components/LoginPage';
+import { AdminDashboard } from './components/AdminDashboard';
 import { TeacherDashboard } from './components/TeacherDashboard';
 import { StudentDashboard } from './components/StudentDashboard';
 import { AccessDenied } from './components/AccessDenied';
 
+type AdminTab = 'overview' | 'teachers' | 'students';
 type TeacherTab = 'overview' | 'students' | 'marks' | 'semesters' | 'attendance' | 'subjects' | 'remarks';
 
 type AppRoute =
   | { view: 'landing' }
   | { view: 'login'; role: UserRole }
+  | { view: 'admin'; tab: AdminTab }
   | { view: 'teacher'; tab: TeacherTab }
   | { view: 'student' }
   | { view: 'denied' };
 
 function parseHashRoute(): AppRoute {
   const hash = window.location.hash.replace(/^#/, '') || '/';
+  if (hash === '/login/admin') return { view: 'login', role: 'ADMIN' };
   if (hash === '/login/teacher') return { view: 'login', role: 'TEACHER' };
   if (hash === '/login/student') return { view: 'login', role: 'STUDENT' };
+  if (hash.startsWith('/admin')) {
+    const seg = hash.split('/')[2] as AdminTab | undefined;
+    const validTabs: AdminTab[] = ['overview', 'teachers', 'students'];
+    return { view: 'admin', tab: seg && validTabs.includes(seg) ? seg : 'overview' };
+  }
   if (hash.startsWith('/teacher')) {
     const seg = hash.split('/')[2] as TeacherTab | undefined;
     const validTabs: TeacherTab[] = ['overview', 'students', 'marks', 'semesters', 'attendance', 'subjects', 'remarks'];
@@ -38,6 +47,7 @@ export default function App() {
     setRoute(next);
     if (next.view === 'landing') window.location.hash = '#/';
     else if (next.view === 'login') window.location.hash = `#/login/${next.role.toLowerCase()}`;
+    else if (next.view === 'admin') window.location.hash = `#/admin/${next.tab}`;
     else if (next.view === 'teacher') window.location.hash = `#/teacher/${next.tab}`;
     else if (next.view === 'student') window.location.hash = '#/student/dashboard';
     else if (next.view === 'denied') window.location.hash = '#/access-denied';
@@ -54,13 +64,15 @@ export default function App() {
     navigate({ view: 'landing' });
   }
 
+  function routeForRole(role: UserRole): AppRoute {
+    if (role === 'ADMIN') return { view: 'admin', tab: 'overview' };
+    if (role === 'TEACHER') return { view: 'teacher', tab: 'overview' };
+    return { view: 'student' };
+  }
+
   function handleLoginSuccess(newSession: SessionState) {
     setSession(newSession);
-    if (newSession.user.role === 'TEACHER') {
-      navigate({ view: 'teacher', tab: 'overview' });
-    } else {
-      navigate({ view: 'student' });
-    }
+    navigate(routeForRole(newSession.user.role));
   }
 
   // Enforce role-based route protection
@@ -71,9 +83,39 @@ export default function App() {
         onLogout={handleLogout}
         onReturnDashboard={() => {
           if (!session) navigate({ view: 'landing' });
-          else if (session.user.role === 'TEACHER') navigate({ view: 'teacher', tab: 'overview' });
-          else navigate({ view: 'student' });
+          else navigate(routeForRole(session.user.role));
         }}
+      />
+    );
+  }
+
+  if (route.view === 'admin') {
+    if (!session) {
+      return (
+        <LoginPage
+          role="ADMIN"
+          onBack={() => navigate({ view: 'landing' })}
+          onSwitchRole={(r) => navigate({ view: 'login', role: r })}
+          onLoginSuccess={handleLoginSuccess}
+        />
+      );
+    }
+    if (session.user.role !== 'ADMIN') {
+      return (
+        <AccessDenied
+          role={session.user.role}
+          onLogout={handleLogout}
+          onReturnDashboard={() => navigate(routeForRole(session.user.role))}
+        />
+      );
+    }
+    return (
+      <AdminDashboard
+        session={session}
+        activeTab={route.tab}
+        onChangeTab={(tab) => navigate({ view: 'admin', tab })}
+        onLogout={handleLogout}
+        onForbidden={() => navigate({ view: 'denied' })}
       />
     );
   }
@@ -94,7 +136,7 @@ export default function App() {
         <AccessDenied
           role={session.user.role}
           onLogout={handleLogout}
-          onReturnDashboard={() => navigate({ view: 'student' })}
+          onReturnDashboard={() => navigate(routeForRole(session.user.role))}
         />
       );
     }
@@ -125,7 +167,7 @@ export default function App() {
         <AccessDenied
           role={session.user.role}
           onLogout={handleLogout}
-          onReturnDashboard={() => navigate({ view: 'teacher', tab: 'overview' })}
+          onReturnDashboard={() => navigate(routeForRole(session.user.role))}
         />
       );
     }

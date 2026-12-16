@@ -65,20 +65,13 @@ export function SemesterGpaSection({
   const [formMarks, setFormMarks] = useState('');
   const [saving, setSaving] = useState(false);
 
-  // Interactive SGPA & CGPA Calculator state
+  // Interactive SGPA & CGPA Calculator state (populated from real records when available)
   const [calcTab, setCalcTab] = useState<'sgpa' | 'cgpa'>('sgpa');
   const [sgpaRows, setSgpaRows] = useState<CalcSubjectRow[]>([
-    { uid: 1, name: 'Subject 1', credits: '4', marks: '85' },
-    { uid: 2, name: 'Subject 2', credits: '4', marks: '78' },
-    { uid: 3, name: 'Subject 3', credits: '3', marks: '91' },
-    { uid: 4, name: 'Subject 4', credits: '3', marks: '72' },
-    { uid: 5, name: 'Lab / Practical', credits: '2', marks: '88' },
+    { uid: 1, name: '', credits: '', marks: '' },
   ]);
   const [cgpaRows, setCgpaRows] = useState<CalcSemesterRow[]>([
-    { uid: 1, label: 'Semester 1', sgpa: '8.60', credits: '16' },
-    { uid: 2, label: 'Semester 2', sgpa: '8.90', credits: '15' },
-    { uid: 3, label: 'Semester 3', sgpa: '9.10', credits: '17' },
-    { uid: 4, label: 'Semester 4', sgpa: '8.75', credits: '18' },
+    { uid: 1, label: 'Semester 1', sgpa: '', credits: '' },
   ]);
 
   useEffect(() => {
@@ -123,6 +116,9 @@ export function SemesterGpaSection({
               marks: String(sub.marks),
             }))
           );
+        } else {
+          setSgpaRows([{ uid: 1, name: '', credits: '', marks: '' }]);
+          setCgpaRows([{ uid: 1, label: 'Semester 1', sgpa: '', credits: '' }]);
         }
       } catch (err) {
         if (!active) return;
@@ -750,8 +746,7 @@ export function SemesterGpaSection({
                       type="button"
                       onClick={() =>
                         setSgpaRows([
-                          { uid: Date.now(), name: 'Subject 1', credits: '4', marks: '80' },
-                          { uid: Date.now() + 1, name: 'Subject 2', credits: '4', marks: '75' },
+                          { uid: Date.now(), name: '', credits: '', marks: '' },
                         ])
                       }
                       className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900"

@@ -13,12 +13,11 @@
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
+    "@supabase/supabase-js": "^2.120.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/bcryptjs": "^2.4.6",
-    "@types/better-sqlite3": "^9.6.0",
     "@vitejs/plugin-react": "^6.1.1",
     "bcryptjs": "^3.0.3",
-    "better-sqlite3": "^13.2.0",
     "chart.js": "^4.6.3",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",

@@ -90,11 +90,13 @@ export function TeacherDashboard({
   // Subjects form
   const [subjCode, setSubjCode] = useState('');
   const [subjName, setSubjName] = useState('');
+  const [subjCredits, setSubjCredits] = useState('4');
 
   // Remarks form
   const [remarkStudentId, setRemarkStudentId] = useState<number>(0);
   const [remarkText, setRemarkText] = useState('');
   const [remarksList, setRemarksList] = useState<RemarkItem[]>([]);
+  const [saving, setSaving] = useState(false);
 
   async function fetchDashboard() {
     try {
@@ -220,6 +222,7 @@ export function TeacherDashboard({
       return;
     }
 
+    setSaving(true);
     try {
       if (editingStudent) {
         await apiRequest(`/api/teacher/students/${editingStudent.id}`, {
@@ -254,6 +257,8 @@ export function TeacherDashboard({
       await fetchDashboard();
     } catch (err) {
       setBanner({ type: 'error', text: err instanceof Error ? err.message : 'Unable to save student.' });
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -306,6 +311,7 @@ export function TeacherDashboard({
       setBanner({ type: 'error', text: 'Marks obtained must be a number between 0 and 100.' });
       return;
     }
+    setSaving(true);
     try {
       await apiRequest('/api/teacher/marks', {
         method: 'POST',
@@ -323,6 +329,8 @@ export function TeacherDashboard({
       await fetchDashboard();
     } catch (err) {
       setBanner({ type: 'error', text: err instanceof Error ? err.message : 'Unable to save marks.' });
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -338,6 +346,7 @@ export function TeacherDashboard({
       setBanner({ type: 'error', text: 'Attendance percentage must be between 0 and 100.' });
       return;
     }
+    setSaving(true);
     try {
       await apiRequest('/api/teacher/attendance', {
         method: 'POST',
@@ -349,28 +358,39 @@ export function TeacherDashboard({
       await fetchDashboard();
     } catch (err) {
       setBanner({ type: 'error', text: err instanceof Error ? err.message : 'Unable to update attendance.' });
+    } finally {
+      setSaving(false);
     }
   }
 
   async function handleAddSubject(e: FormEvent) {
     e.preventDefault();
     setBanner(null);
+    const credits = Number(subjCredits);
     if (!subjCode.trim() || !subjName.trim()) {
       setBanner({ type: 'error', text: 'Subject code and subject name are required.' });
       return;
     }
+    if (Number.isNaN(credits) || credits <= 0 || credits > 20) {
+      setBanner({ type: 'error', text: 'Credits must be between 0.5 and 20.' });
+      return;
+    }
+    setSaving(true);
     try {
       await apiRequest('/api/teacher/subjects', {
         method: 'POST',
         token: session.token,
-        body: { code: subjCode.trim(), name: subjName.trim() },
+        body: { code: subjCode.trim(), name: subjName.trim(), credits },
       });
       setBanner({ type: 'success', text: `Added subject ${subjCode.trim().toUpperCase()}.` });
       setSubjCode('');
       setSubjName('');
+      setSubjCredits('4');
       await fetchDashboard();
     } catch (err) {
       setBanner({ type: 'error', text: err instanceof Error ? err.message : 'Unable to add subject.' });
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -394,6 +414,7 @@ export function TeacherDashboard({
       setBanner({ type: 'error', text: 'Select a student and enter a remark.' });
       return;
     }
+    setSaving(true);
     try {
       await apiRequest('/api/teacher/remarks', {
         method: 'POST',
@@ -408,6 +429,8 @@ export function TeacherDashboard({
       setRemarksList(updated);
     } catch (err) {
       setBanner({ type: 'error', text: err instanceof Error ? err.message : 'Unable to post remark.' });
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -534,9 +557,13 @@ export function TeacherDashboard({
                     <div className="bg-gradient-to-br from-teal-50 to-white border border-teal-200 rounded-xl p-5">
                       <div className="text-xs font-semibold text-teal-800 mb-1">Class Average</div>
                       <div className="font-mono-data text-2xl font-bold text-teal-700">
-                        {data.classAverage}%
+                        {data.students.some((s) => s.totalMax > 0) ? `${data.classAverage}%` : '—'}
                       </div>
-                      <div className="text-xs text-slate-600 mt-1">Mean across scored exams</div>
+                      <div className="text-xs text-slate-600 mt-1">
+                        {data.students.some((s) => s.totalMax > 0)
+                          ? 'Mean across scored exams'
+                          : 'No marks recorded yet'}
+                      </div>
                     </div>
 
                     <div className="bg-gradient-to-br from-indigo-50 to-white border border-indigo-200 rounded-xl p-5">
@@ -568,10 +595,16 @@ export function TeacherDashboard({
                       <p className="text-xs text-slate-500 mb-4">
                         Subjects below 40% are highlighted in crimson.
                       </p>
-                      <SubjectAverageBarChart
-                        items={classSubjectAverages}
-                        datasetLabel="Class Subject Average (%)"
-                      />
+                      {data.subjects.length === 0 || !data.students.some((s) => s.totalMax > 0) ? (
+                        <div className="h-64 flex items-center justify-center text-sm text-slate-500 border border-dashed border-slate-200 rounded-lg">
+                          No subject marks recorded yet.
+                        </div>
+                      ) : (
+                        <SubjectAverageBarChart
+                          items={classSubjectAverages}
+                          datasetLabel="Class Subject Average (%)"
+                        />
+                      )}
                     </div>
 
                     <div className="bg-white border border-slate-200 rounded-xl p-6">
@@ -698,10 +731,11 @@ export function TeacherDashboard({
                       <div className="flex items-center gap-3">
                         <button
                           type="submit"
-                          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 transition-colors whitespace-nowrap"
+                          disabled={saving}
+                          className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 transition-colors whitespace-nowrap"
                         >
                           <Plus className="w-4 h-4" />
-                          {editingStudent ? 'Save Changes' : 'Create Student Account'}
+                          {saving ? 'Saving...' : editingStudent ? 'Save Changes' : 'Create Student Account'}
                         </button>
                         {editingStudent && (
                           <button
@@ -1024,6 +1058,13 @@ export function TeacherDashboard({
                     <h2 className="font-display text-base font-bold text-slate-900 mb-4">
                       Add or Edit Exam Marks
                     </h2>
+                    {data.students.length === 0 || data.subjects.length === 0 ? (
+                      <p className="text-sm text-slate-500">
+                        {data.students.length === 0
+                          ? 'Create at least one student account in Students & Accounts before entering marks.'
+                          : 'Add at least one subject in the Subjects tab before entering marks.'}
+                      </p>
+                    ) : (
                     <form onSubmit={handleSaveMarks} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">Student</label>
@@ -1085,12 +1126,14 @@ export function TeacherDashboard({
                         </div>
                         <button
                           type="submit"
-                          className="px-4 py-2 text-sm font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 whitespace-nowrap"
+                          disabled={saving}
+                          className="px-4 py-2 text-sm font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap"
                         >
-                          Save Marks
+                          {saving ? 'Saving...' : 'Save Marks'}
                         </button>
                       </div>
                     </form>
+                    )}
                   </div>
 
                   {selectedMarksStudent && (
@@ -1164,6 +1207,13 @@ export function TeacherDashboard({
                     <h2 className="font-display text-base font-bold text-slate-900 mb-4">
                       Update Subject Attendance Percentage
                     </h2>
+                    {data.students.length === 0 || data.subjects.length === 0 ? (
+                      <p className="text-sm text-slate-500">
+                        {data.students.length === 0
+                          ? 'Create at least one student account in Students & Accounts before recording attendance.'
+                          : 'Add at least one subject in the Subjects tab before recording attendance.'}
+                      </p>
+                    ) : (
                     <form onSubmit={handleSaveAttendance} className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">Student</label>
@@ -1211,12 +1261,14 @@ export function TeacherDashboard({
                         </div>
                         <button
                           type="submit"
-                          className="px-4 py-2 text-sm font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 whitespace-nowrap"
+                          disabled={saving}
+                          className="px-4 py-2 text-sm font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap"
                         >
-                          Save
+                          {saving ? 'Saving...' : 'Save'}
                         </button>
                       </div>
                     </form>
+                    )}
                   </div>
 
                   {selectedAttStudent && (
@@ -1275,7 +1327,7 @@ export function TeacherDashboard({
                     <h2 className="font-display text-base font-bold text-slate-900 mb-4">
                       Add New Subject
                     </h2>
-                    <form onSubmit={handleAddSubject} className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+                    <form onSubmit={handleAddSubject} className="grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">Subject Code</label>
                         <input
@@ -1297,11 +1349,24 @@ export function TeacherDashboard({
                         />
                       </div>
                       <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Credits</label>
+                        <input
+                          type="number"
+                          min="0.5"
+                          max="20"
+                          step="0.5"
+                          value={subjCredits}
+                          onChange={(e) => setSubjCredits(e.target.value)}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                        />
+                      </div>
+                      <div>
                         <button
                           type="submit"
-                          className="px-4 py-2 text-sm font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 whitespace-nowrap"
+                          disabled={saving}
+                          className="px-4 py-2 text-sm font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap"
                         >
-                          Add Subject
+                          {saving ? 'Adding...' : 'Add Subject'}
                         </button>
                       </div>
                     </form>
@@ -1311,12 +1376,16 @@ export function TeacherDashboard({
                     <h3 className="font-display text-base font-bold text-slate-900 mb-4">
                       Active Curriculum Subjects
                     </h3>
+                    {data.subjects.length === 0 ? (
+                      <p className="text-sm text-slate-500">No subjects added yet. Use the form above to add curriculum subjects.</p>
+                    ) : (
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead>
                           <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
                             <th className="py-2.5 pr-3">Code</th>
                             <th className="py-2.5 pr-3">Subject Name</th>
+                            <th className="py-2.5 pr-3">Credits</th>
                             <th className="py-2.5">Action</th>
                           </tr>
                         </thead>
@@ -1325,6 +1394,7 @@ export function TeacherDashboard({
                             <tr key={sub.id} className="border-b border-slate-100">
                               <td className="py-2.5 pr-3 font-mono-data text-xs font-semibold">{sub.code}</td>
                               <td className="py-2.5 pr-3 text-slate-900">{sub.name}</td>
+                              <td className="py-2.5 pr-3 font-mono-data">{sub.credits ?? 4}</td>
                               <td className="py-2.5">
                                 <button
                                   onClick={() => handleDeleteSubject(sub.id)}
@@ -1338,6 +1408,7 @@ export function TeacherDashboard({
                         </tbody>
                       </table>
                     </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -1349,6 +1420,11 @@ export function TeacherDashboard({
                     <h2 className="font-display text-base font-bold text-slate-900 mb-4">
                       Post Teacher Remark / Feedback
                     </h2>
+                    {data.students.length === 0 ? (
+                      <p className="text-sm text-slate-500">
+                        Create at least one student account in Students &amp; Accounts before posting remarks.
+                      </p>
+                    ) : (
                     <form onSubmit={handleAddRemark} className="space-y-4">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">Student</label>
@@ -1378,11 +1454,13 @@ export function TeacherDashboard({
                       </div>
                       <button
                         type="submit"
-                        className="px-4 py-2 text-sm font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800"
+                        disabled={saving}
+                        className="px-4 py-2 text-sm font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 disabled:opacity-60"
                       >
-                        Post Remark
+                        {saving ? 'Posting...' : 'Post Remark'}
                       </button>
                     </form>
+                    )}
                   </div>
 
                   <div className="bg-white border border-slate-200 rounded-xl p-6">
