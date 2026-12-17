@@ -25,6 +25,7 @@ import { apiRequest, ApiError } from '../api';
 import { RemarkItem, SessionState, StudentSummary, TeacherDashboardData } from '../types';
 import { SubjectAverageBarChart } from './Charts';
 import { SemesterGpaSection } from './SemesterGpaSection';
+import { calculateSgpa, marksToGradeInfo, round2 } from '../utils/gpa';
 
 type TeacherTab = 'overview' | 'students' | 'marks' | 'semesters' | 'attendance' | 'subjects' | 'remarks';
 type SortKey = 'rollNumber' | 'name' | 'className' | 'overallPercentage' | 'overallAttendance' | 'grade';
@@ -36,14 +37,6 @@ interface TeacherDashboardProps {
   onLogout: () => void;
   onForbidden: () => void;
 }
-
-const EXAM_OPTIONS = [
-  { key: 'UNIT_TEST_1', label: 'Unit Test 1' },
-  { key: 'UNIT_TEST_2', label: 'Unit Test 2' },
-  { key: 'MIDTERM', label: 'Midterm' },
-  { key: 'FINAL', label: 'Final' },
-  { key: 'ASSIGNMENT', label: 'Assignment' },
-];
 
 export function TeacherDashboard({
   session,
@@ -61,6 +54,7 @@ export function TeacherDashboard({
   const [stuName, setStuName] = useState('');
   const [stuRoll, setStuRoll] = useState('');
   const [stuClass, setStuClass] = useState('');
+  const [stuSemester, setStuSemester] = useState('');
   const [stuUsername, setStuUsername] = useState('');
   const [stuPassword, setStuPassword] = useState('');
 
@@ -79,8 +73,9 @@ export function TeacherDashboard({
   // Marks form
   const [marksStudentId, setMarksStudentId] = useState<number>(0);
   const [marksSubjectId, setMarksSubjectId] = useState<number>(0);
-  const [marksExam, setMarksExam] = useState<string>('UNIT_TEST_1');
+  const [marksExam, setMarksExam] = useState<string>('');
   const [marksValue, setMarksValue] = useState<string>('');
+  const [marksMax, setMarksMax] = useState<string>('');
 
   // Attendance form
   const [attStudentId, setAttStudentId] = useState<number>(0);
@@ -90,7 +85,7 @@ export function TeacherDashboard({
   // Subjects form
   const [subjCode, setSubjCode] = useState('');
   const [subjName, setSubjName] = useState('');
-  const [subjCredits, setSubjCredits] = useState('4');
+  const [subjCredits, setSubjCredits] = useState('');
 
   // Remarks form
   const [remarkStudentId, setRemarkStudentId] = useState<number>(0);
@@ -184,6 +179,61 @@ export function TeacherDashboard({
     [data, marksStudentId]
   );
 
+  const liveMarksPreview = useMemo(() => {
+    if (!selectedMarksStudent || !data) return null;
+    const maxVal = Number(marksMax);
+    const obtVal = Number(marksValue);
+    const examName = marksExam.trim();
+    const hasPendingInput =
+      marksSubjectId > 0 &&
+      marksMax !== '' &&
+      marksValue !== '' &&
+      !Number.isNaN(maxVal) &&
+      maxVal > 0 &&
+      !Number.isNaN(obtVal) &&
+      obtVal >= 0 &&
+      obtVal <= maxVal;
+
+    const rows = selectedMarksStudent.subjectRows
+      .map((row) => {
+        const credits = Number(row.credits ?? 0);
+        const mergedScores: Record<string, { obtained: number; max: number }> = {};
+        for (const [k, v] of Object.entries(row.examScores || {})) {
+          if (v) mergedScores[k] = { ...v };
+        }
+        if (hasPendingInput && row.subjectId === marksSubjectId) {
+          const keyName = examName || '__pending__';
+          const existingKey = Object.keys(mergedScores).find(
+            (k) => k.toLowerCase() === keyName.toLowerCase()
+          );
+          mergedScores[existingKey || keyName] = { obtained: obtVal, max: maxVal };
+        }
+        let subjObt = 0;
+        let subjMax = 0;
+        for (const v of Object.values(mergedScores)) {
+          subjObt += v.obtained;
+          subjMax += v.max;
+        }
+        if (subjMax <= 0 || credits <= 0) return null;
+        const pct = round2((subjObt / subjMax) * 100);
+        const gpa = marksToGradeInfo(pct);
+        return { credits, gradePoint: gpa.gradePoint };
+      })
+      .filter((r): r is { credits: number; gradePoint: number } => r !== null);
+
+    const summary = calculateSgpa(rows);
+    const pendingSubjectPct = hasPendingInput ? round2((obtVal / maxVal) * 100) : null;
+    const pendingSubjectGpa = pendingSubjectPct !== null ? marksToGradeInfo(pendingSubjectPct) : null;
+
+    return {
+      hasPendingInput,
+      previewSgpa: summary.sgpa,
+      previewCredits: summary.totalCredits,
+      pendingSubjectPct,
+      pendingSubjectGpa,
+    };
+  }, [selectedMarksStudent, data, marksSubjectId, marksExam, marksMax, marksValue]);
+
   const selectedAttStudent = useMemo(
     () => data?.students.find((s) => s.id === attStudentId) || null,
     [data, attStudentId]
@@ -202,6 +252,7 @@ export function TeacherDashboard({
     setStuName(stu.name);
     setStuRoll(stu.rollNumber);
     setStuClass(stu.className);
+    setStuSemester(stu.semester ? String(stu.semester) : '');
     setBanner(null);
   }
 
@@ -210,6 +261,7 @@ export function TeacherDashboard({
     setStuName('');
     setStuRoll('');
     setStuClass('');
+    setStuSemester('');
     setStuUsername('');
     setStuPassword('');
   }
@@ -217,8 +269,13 @@ export function TeacherDashboard({
   async function handleSaveStudent(e: FormEvent) {
     e.preventDefault();
     setBanner(null);
+    const semNum = Number(stuSemester);
     if (!stuName.trim() || !stuRoll.trim() || !stuClass.trim()) {
-      setBanner({ type: 'error', text: 'Full name, roll number, and class/department are required.' });
+      setBanner({ type: 'error', text: 'Full name, roll number, and branch/class are required.' });
+      return;
+    }
+    if (stuSemester === '' || !Number.isInteger(semNum) || semNum < 1 || semNum > 12) {
+      setBanner({ type: 'error', text: 'Select the student current semester (1–12).' });
       return;
     }
 
@@ -228,7 +285,12 @@ export function TeacherDashboard({
         await apiRequest(`/api/teacher/students/${editingStudent.id}`, {
           method: 'PUT',
           token: session.token,
-          body: { name: stuName.trim(), rollNumber: stuRoll.trim(), className: stuClass.trim() },
+          body: {
+            name: stuName.trim(),
+            rollNumber: stuRoll.trim(),
+            className: stuClass.trim(),
+            semester: semNum,
+          },
         });
         setBanner({ type: 'success', text: `Updated record for ${stuName.trim()}.` });
       } else {
@@ -247,6 +309,7 @@ export function TeacherDashboard({
             name: stuName.trim(),
             rollNumber: stuRoll.trim(),
             className: stuClass.trim(),
+            semester: semNum,
             username: stuUsername.trim(),
             password: stuPassword,
           },
@@ -302,35 +365,62 @@ export function TeacherDashboard({
   async function handleSaveMarks(e: FormEvent) {
     e.preventDefault();
     setBanner(null);
+    const examName = marksExam.trim();
     const val = Number(marksValue);
+    const maxVal = Number(marksMax);
     if (!marksStudentId || !marksSubjectId) {
       setBanner({ type: 'error', text: 'Select both a student and a subject.' });
       return;
     }
-    if (marksValue === '' || Number.isNaN(val) || val < 0 || val > 100) {
-      setBanner({ type: 'error', text: 'Marks obtained must be a number between 0 and 100.' });
+    if (!examName || examName.length > 60) {
+      setBanner({ type: 'error', text: 'Enter a test name (max 60 characters).' });
+      return;
+    }
+    if (marksMax === '' || Number.isNaN(maxVal) || maxVal <= 0) {
+      setBanner({ type: 'error', text: 'Enter a valid max marks value greater than 0.' });
+      return;
+    }
+    if (marksValue === '' || Number.isNaN(val) || val < 0 || val > maxVal) {
+      setBanner({ type: 'error', text: `Marks obtained must be between 0 and ${maxVal}.` });
       return;
     }
     setSaving(true);
     try {
-      await apiRequest('/api/teacher/marks', {
+      const res = await apiRequest<{ message: string; sgpa?: number }>('/api/teacher/marks', {
         method: 'POST',
         token: session.token,
         body: {
           studentId: marksStudentId,
           subjectId: marksSubjectId,
-          examType: marksExam,
+          examType: examName,
           marksObtained: val,
-          maxMarks: 100,
+          maxMarks: maxVal,
         },
       });
-      setBanner({ type: 'success', text: 'Marks saved and overall percentage recalculated.' });
+      const sgpaNote = typeof res.sgpa === 'number' ? ` · Auto-calculated SGPA: ${res.sgpa.toFixed(2)}` : '';
+      setBanner({ type: 'success', text: `Saved ${examName} marks and recalculated overall percentage${sgpaNote}.` });
       setMarksValue('');
       await fetchDashboard();
     } catch (err) {
       setBanner({ type: 'error', text: err instanceof Error ? err.message : 'Unable to save marks.' });
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleDeleteMark(studentId: number, subjectId: number, examType: string) {
+    setBanner(null);
+    try {
+      const res = await apiRequest<{ message: string; sgpa?: number }>('/api/teacher/marks', {
+        method: 'DELETE',
+        token: session.token,
+        body: { studentId, subjectId, examType },
+      });
+      const sgpaNote = typeof res.sgpa === 'number' ? ` · Updated SGPA: ${res.sgpa.toFixed(2)}` : '';
+      setBanner({ type: 'success', text: `Removed '${examType}' mark${sgpaNote}.` });
+      await fetchDashboard();
+    } catch (err) {
+      setBanner({ type: 'error', text: err instanceof Error ? err.message : 'Unable to remove mark.' });
     }
   }
 
@@ -371,7 +461,7 @@ export function TeacherDashboard({
       setBanner({ type: 'error', text: 'Subject code and subject name are required.' });
       return;
     }
-    if (Number.isNaN(credits) || credits <= 0 || credits > 20) {
+    if (subjCredits === '' || Number.isNaN(credits) || credits <= 0 || credits > 20) {
       setBanner({ type: 'error', text: 'Credits must be between 0.5 and 20.' });
       return;
     }
@@ -385,7 +475,7 @@ export function TeacherDashboard({
       setBanner({ type: 'success', text: `Added subject ${subjCode.trim().toUpperCase()}.` });
       setSubjCode('');
       setSubjName('');
-      setSubjCredits('4');
+      setSubjCredits('');
       await fetchDashboard();
     } catch (err) {
       setBanner({ type: 'error', text: err instanceof Error ? err.message : 'Unable to add subject.' });
@@ -465,7 +555,7 @@ export function TeacherDashboard({
             <div className="font-display text-base font-bold text-white whitespace-nowrap">
               Academic Tracker
             </div>
-            <div className="text-xs text-blue-200 mt-0.5">Teacher Admin Console</div>
+            <div className="text-xs text-blue-200 mt-0.5">Faculty Console</div>
           </div>
 
           <nav className="p-3 flex lg:flex-col gap-1 overflow-x-auto">
@@ -670,7 +760,7 @@ export function TeacherDashboard({
                             type="text"
                             value={stuName}
                             onChange={(e) => setStuName(e.target.value)}
-                            placeholder="e.g., Meera Iyer"
+                            placeholder="Enter full name"
                             className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                           />
                         </div>
@@ -682,7 +772,7 @@ export function TeacherDashboard({
                             type="text"
                             value={stuRoll}
                             onChange={(e) => setStuRoll(e.target.value)}
-                            placeholder="e.g., CS2024-004"
+                            placeholder="Enter USN or roll number"
                             className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                           />
                         </div>
@@ -694,9 +784,26 @@ export function TeacherDashboard({
                             type="text"
                             value={stuClass}
                             onChange={(e) => setStuClass(e.target.value)}
-                            placeholder="e.g., Computer Science - Sem 4"
+                            placeholder="Enter branch / class"
                             className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                           />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 mb-1">
+                            Current Semester
+                          </label>
+                          <select
+                            value={stuSemester}
+                            onChange={(e) => setStuSemester(e.target.value)}
+                            className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600"
+                          >
+                            <option value="">Select semester</option>
+                            {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
+                              <option key={sem} value={String(sem)}>
+                                Semester {sem}
+                              </option>
+                            ))}
+                          </select>
                         </div>
                         {!editingStudent && (
                           <>
@@ -708,7 +815,7 @@ export function TeacherDashboard({
                                 type="text"
                                 value={stuUsername}
                                 onChange={(e) => setStuUsername(e.target.value)}
-                                placeholder="e.g., meera"
+                                placeholder="Enter student username"
                                 className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
                               />
                             </div>
@@ -833,7 +940,11 @@ export function TeacherDashboard({
                               <h3 className="font-display text-xl font-bold text-slate-900">{viewed.name}</h3>
                               <p className="text-xs text-slate-600 mt-0.5">
                                 USN: <span className="font-mono-data font-semibold text-slate-900">{viewed.rollNumber}</span>{' '}
-                                <span aria-hidden="true">·</span> Branch: {viewed.className}
+                                <span aria-hidden="true">·</span> Branch: {viewed.className}{' '}
+                                <span aria-hidden="true">·</span> Semester:{' '}
+                                <span className="font-semibold text-slate-900">
+                                  {viewed.semester ? `Semester ${viewed.semester}` : 'Not set'}
+                                </span>
                               </p>
                             </div>
                           </div>
@@ -845,7 +956,13 @@ export function TeacherDashboard({
                           </button>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-sm">
+                          <div className="bg-white border border-blue-100 rounded-lg p-3.5">
+                            <div className="text-xs text-slate-500">Semester</div>
+                            <div className="font-semibold text-slate-900 mt-0.5">
+                              {viewed.semester ? `Semester ${viewed.semester}` : 'Not set'}
+                            </div>
+                          </div>
                           <div className="bg-white border border-blue-100 rounded-lg p-3.5">
                             <div className="text-xs text-slate-500">Username</div>
                             <div className="font-mono-data font-semibold text-slate-900 mt-0.5">{viewed.username}</div>
@@ -877,9 +994,9 @@ export function TeacherDashboard({
                             </div>
                           </div>
                           <div className="bg-white border border-blue-100 rounded-lg p-3.5">
-                            <div className="text-xs text-slate-500">Overall Score</div>
+                            <div className="text-xs text-slate-500">Overall Score &amp; SGPA</div>
                             <div className="font-mono-data font-semibold text-blue-700 mt-0.5">
-                              {viewed.overallPercentage}% ({viewed.grade})
+                              {viewed.overallPercentage}% ({viewed.grade}) · SGPA {viewed.totalMax > 0 ? viewed.sgpa.toFixed(2) : '—'}
                             </div>
                           </div>
                           <div className="bg-white border border-blue-100 rounded-lg p-3.5">
@@ -963,7 +1080,12 @@ export function TeacherDashboard({
                                       <span className="font-semibold text-slate-900">{stu.name}</span>
                                     </div>
                                   </td>
-                                  <td className="py-3 px-2 text-slate-600">{stu.className}</td>
+                                  <td className="py-3 px-2 text-slate-600">
+                                    <div>{stu.className}</div>
+                                    <div className="text-xs text-slate-500">
+                                      {stu.semester ? `Semester ${stu.semester}` : 'Semester not set'}
+                                    </div>
+                                  </td>
                                   <td className="py-3 px-2 text-xs">
                                     <div className="font-mono-data text-slate-900 font-medium">{stu.username}</div>
                                     {!stu.hasPassword ? (
@@ -1065,7 +1187,7 @@ export function TeacherDashboard({
                           : 'Add at least one subject in the Subjects tab before entering marks.'}
                       </p>
                     ) : (
-                    <form onSubmit={handleSaveMarks} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+                    <form onSubmit={handleSaveMarks} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
                       <div>
                         <label className="block text-xs font-semibold text-slate-700 mb-1">Student</label>
                         <select
@@ -1095,32 +1217,48 @@ export function TeacherDashboard({
                         </select>
                       </div>
                       <div>
-                        <label className="block text-xs font-semibold text-slate-700 mb-1">Exam</label>
-                        <select
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">Custom Test Name</label>
+                        <input
+                          type="text"
+                          list="teacher-exam-names"
                           value={marksExam}
                           onChange={(e) => setMarksExam(e.target.value)}
+                          maxLength={60}
+                          placeholder="Enter test name"
                           className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
-                        >
-                          {EXAM_OPTIONS.map((ex) => (
-                            <option key={ex.key} value={ex.key}>
-                              {ex.label}
-                            </option>
+                        />
+                        <datalist id="teacher-exam-names">
+                          {(data.examNames || []).map((name) => (
+                            <option key={name} value={name} />
                           ))}
-                        </select>
+                        </datalist>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 mb-1">
+                          Max Marks
+                        </label>
+                        <input
+                          type="number"
+                          min="1"
+                          step="0.5"
+                          value={marksMax}
+                          onChange={(e) => setMarksMax(e.target.value)}
+                          placeholder="Max marks"
+                          className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                        />
                       </div>
                       <div className="flex gap-2 items-end">
                         <div className="flex-1">
                           <label className="block text-xs font-semibold text-slate-700 mb-1">
-                            Marks (0–100)
+                            Marks Obtained
                           </label>
                           <input
                             type="number"
                             min="0"
-                            max="100"
                             step="0.5"
                             value={marksValue}
                             onChange={(e) => setMarksValue(e.target.value)}
-                            placeholder="85"
+                            placeholder="Scored"
                             className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                           />
                         </div>
@@ -1134,6 +1272,46 @@ export function TeacherDashboard({
                       </div>
                     </form>
                     )}
+
+                    {selectedMarksStudent && data.subjects.length > 0 && (
+                      <div className="mt-5 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-4">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <div className="px-3.5 py-2 rounded-lg bg-blue-50 border border-blue-200">
+                            <div className="text-[11px] font-semibold text-blue-800">
+                              Auto-Calculated SGPA
+                              {selectedMarksStudent.semester ? ` (Sem ${selectedMarksStudent.semester})` : ''}
+                            </div>
+                            <div className="font-mono-data text-base font-bold text-blue-800">
+                              {selectedMarksStudent.totalMax > 0
+                                ? `${selectedMarksStudent.sgpa.toFixed(2)} / 10`
+                                : '—'}
+                              {selectedMarksStudent.scoredCredits > 0 && (
+                                <span className="ml-2 text-xs font-normal text-slate-600">
+                                  ({selectedMarksStudent.scoredCredits} credits)
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {liveMarksPreview?.hasPendingInput && liveMarksPreview.pendingSubjectGpa && (
+                            <div className="px-3.5 py-2 rounded-lg bg-teal-50 border border-teal-200">
+                              <div className="text-[11px] font-semibold text-teal-800">
+                                Live SGPA Preview (with entered mark)
+                              </div>
+                              <div className="font-mono-data text-base font-bold text-teal-800">
+                                {liveMarksPreview.previewSgpa.toFixed(2)} / 10
+                                <span className="ml-2 text-xs font-normal text-teal-700">
+                                  · Entry: {liveMarksPreview.pendingSubjectPct}% ({liveMarksPreview.pendingSubjectGpa.letter} · {liveMarksPreview.pendingSubjectGpa.gradePoint} GP)
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          SGPA updates automatically from subject credits &amp; marks and syncs to Semester &amp; GPA.
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {selectedMarksStudent && (
@@ -1145,9 +1323,12 @@ export function TeacherDashboard({
                           </h3>
                           <p className="text-xs text-slate-500 mt-0.5">
                             Total: {selectedMarksStudent.totalObtained} / {selectedMarksStudent.totalMax} · Overall:{' '}
-                            {selectedMarksStudent.overallPercentage}% · Grade: {selectedMarksStudent.grade} · Status:{' '}
-                            {selectedMarksStudent.status}
+                            {selectedMarksStudent.totalMax > 0 ? `${selectedMarksStudent.overallPercentage}%` : '—'} · Grade:{' '}
+                            {selectedMarksStudent.grade} · Status: {selectedMarksStudent.status}
                           </p>
+                        </div>
+                        <div className="px-3 py-1.5 rounded-lg bg-blue-700 text-white font-mono-data text-xs font-bold">
+                          SGPA: {selectedMarksStudent.totalMax > 0 ? selectedMarksStudent.sgpa.toFixed(2) : '—'}
                         </div>
                       </div>
                       <div className="overflow-x-auto">
@@ -1155,13 +1336,15 @@ export function TeacherDashboard({
                           <thead>
                             <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
                               <th className="py-2.5 pr-3">Subject</th>
-                              <th className="py-2.5 pr-3">Unit Test 1</th>
-                              <th className="py-2.5 pr-3">Unit Test 2</th>
-                              <th className="py-2.5 pr-3">Midterm</th>
-                              <th className="py-2.5 pr-3">Final</th>
-                              <th className="py-2.5 pr-3">Assignment</th>
+                              <th className="py-2.5 pr-3">Credits</th>
+                              {(data.examNames || []).map((examName) => (
+                                <th key={examName} className="py-2.5 pr-3 whitespace-nowrap">
+                                  {examName}
+                                </th>
+                              ))}
                               <th className="py-2.5 pr-3">Avg %</th>
-                              <th className="py-2.5">Grade</th>
+                              <th className="py-2.5 pr-3">Grade</th>
+                              <th className="py-2.5">GPA (GP)</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -1170,15 +1353,44 @@ export function TeacherDashboard({
                                 <td className="py-2.5 pr-3 font-medium">
                                   {r.subjectCode} · {r.subjectName}
                                 </td>
-                                <td className="py-2.5 pr-3 font-mono-data">{r.UNIT_TEST_1 ?? '-'}</td>
-                                <td className="py-2.5 pr-3 font-mono-data">{r.UNIT_TEST_2 ?? '-'}</td>
-                                <td className="py-2.5 pr-3 font-mono-data">{r.MIDTERM ?? '-'}</td>
-                                <td className="py-2.5 pr-3 font-mono-data">{r.FINAL ?? '-'}</td>
-                                <td className="py-2.5 pr-3 font-mono-data">{r.ASSIGNMENT ?? '-'}</td>
+                                <td className="py-2.5 pr-3 font-mono-data text-xs text-slate-600">
+                                  {r.credits ?? 4}
+                                </td>
+                                {(data.examNames || []).map((examName) => {
+                                  const score = r.examScores?.[examName] ?? null;
+                                  return (
+                                    <td key={examName} className="py-2.5 pr-3 font-mono-data whitespace-nowrap">
+                                      {score ? (
+                                        <span className="inline-flex items-center gap-1.5">
+                                          <span>
+                                            {score.obtained}/{score.max}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              handleDeleteMark(selectedMarksStudent.id, r.subjectId, examName)
+                                            }
+                                            title={`Remove ${examName} mark`}
+                                            className="text-slate-400 hover:text-red-600"
+                                          >
+                                            ×
+                                          </button>
+                                        </span>
+                                      ) : (
+                                        '-'
+                                      )}
+                                    </td>
+                                  );
+                                })}
                                 <td className={`py-2.5 pr-3 font-mono-data font-semibold ${r.weak ? 'text-red-700' : ''}`}>
                                   {r.averagePercentage !== null ? `${r.averagePercentage}%` : '-'}
                                 </td>
-                                <td className="py-2.5 font-mono-data">{r.grade}</td>
+                                <td className="py-2.5 pr-3 font-mono-data">{r.grade}</td>
+                                <td className="py-2.5 font-mono-data text-xs font-semibold text-blue-700">
+                                  {r.gradePoint !== null && r.gradePoint !== undefined
+                                    ? `${r.gpaGrade ?? '-'} (${r.gradePoint})`
+                                    : '-'}
+                                </td>
                               </tr>
                             ))}
                           </tbody>
@@ -1255,7 +1467,7 @@ export function TeacherDashboard({
                             step="0.5"
                             value={attValue}
                             onChange={(e) => setAttValue(e.target.value)}
-                            placeholder="88"
+                            placeholder="0–100"
                             className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                           />
                         </div>
@@ -1334,7 +1546,7 @@ export function TeacherDashboard({
                           type="text"
                           value={subjCode}
                           onChange={(e) => setSubjCode(e.target.value)}
-                          placeholder="e.g., CS306"
+                          placeholder="Enter subject code"
                           className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                         />
                       </div>
@@ -1344,7 +1556,7 @@ export function TeacherDashboard({
                           type="text"
                           value={subjName}
                           onChange={(e) => setSubjName(e.target.value)}
-                          placeholder="e.g., Web Technologies"
+                          placeholder="Enter subject name"
                           className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                         />
                       </div>
@@ -1357,6 +1569,7 @@ export function TeacherDashboard({
                           step="0.5"
                           value={subjCredits}
                           onChange={(e) => setSubjCredits(e.target.value)}
+                          placeholder="Enter credits"
                           className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                         />
                       </div>

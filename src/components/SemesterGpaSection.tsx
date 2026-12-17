@@ -2,23 +2,15 @@ import { FormEvent, useEffect, useMemo, useState } from 'react';
 import {
   Award,
   BookOpenCheck,
-  Calculator,
   Layers,
   Pencil,
   Plus,
-  RotateCcw,
   Trash2,
   TrendingUp,
 } from 'lucide-react';
 import { apiRequest, ApiError } from '../api';
 import { SemesterTranscript, StudentSummary } from '../types';
-import {
-  GRADE_SCALE,
-  calculateCgpa,
-  calculateSgpa,
-  marksToGradeInfo,
-  round2,
-} from '../utils/gpa';
+import { marksToGradeInfo } from '../utils/gpa';
 
 interface SemesterGpaSectionProps {
   mode: 'teacher' | 'student';
@@ -26,20 +18,6 @@ interface SemesterGpaSectionProps {
   students?: StudentSummary[];
   onForbidden: () => void;
   onUnauthorized: () => void;
-}
-
-interface CalcSubjectRow {
-  uid: number;
-  name: string;
-  credits: string;
-  marks: string;
-}
-
-interface CalcSemesterRow {
-  uid: number;
-  label: string;
-  sgpa: string;
-  credits: string;
 }
 
 export function SemesterGpaSection({
@@ -58,21 +36,12 @@ export function SemesterGpaSection({
   const [selectedSemFilter, setSelectedSemFilter] = useState<number | 'ALL'>('ALL');
 
   // Teacher add/edit semester record form
-  const [formSemester, setFormSemester] = useState<string>('1');
+  const [formSemester, setFormSemester] = useState<string>('');
   const [formCode, setFormCode] = useState('');
   const [formName, setFormName] = useState('');
-  const [formCredits, setFormCredits] = useState('4');
+  const [formCredits, setFormCredits] = useState('');
   const [formMarks, setFormMarks] = useState('');
   const [saving, setSaving] = useState(false);
-
-  // Interactive SGPA & CGPA Calculator state (populated from real records when available)
-  const [calcTab, setCalcTab] = useState<'sgpa' | 'cgpa'>('sgpa');
-  const [sgpaRows, setSgpaRows] = useState<CalcSubjectRow[]>([
-    { uid: 1, name: '', credits: '', marks: '' },
-  ]);
-  const [cgpaRows, setCgpaRows] = useState<CalcSemesterRow[]>([
-    { uid: 1, label: 'Semester 1', sgpa: '', credits: '' },
-  ]);
 
   useEffect(() => {
     if (mode === 'teacher' && students.length > 0 && !students.some((s) => s.id === selectedStudentId)) {
@@ -98,28 +67,6 @@ export function SemesterGpaSection({
         if (!active) return;
         setTranscript(res);
         setSelectedSemFilter('ALL');
-        if (res.semesters.length > 0) {
-          setCgpaRows(
-            res.semesters.map((s) => ({
-              uid: s.semester,
-              label: `Semester ${s.semester}`,
-              sgpa: s.sgpa.toFixed(2),
-              credits: String(s.totalCredits),
-            }))
-          );
-          const latest = res.semesters[res.semesters.length - 1];
-          setSgpaRows(
-            latest.subjects.map((sub, idx) => ({
-              uid: idx + 1,
-              name: `${sub.subjectCode} · ${sub.subjectName}`,
-              credits: String(sub.credits),
-              marks: String(sub.marks),
-            }))
-          );
-        } else {
-          setSgpaRows([{ uid: 1, name: '', credits: '', marks: '' }]);
-          setCgpaRows([{ uid: 1, label: 'Semester 1', sgpa: '', credits: '' }]);
-        }
       } catch (err) {
         if (!active) return;
         if (err instanceof ApiError && err.status === 403) {
@@ -148,40 +95,6 @@ export function SemesterGpaSection({
     return transcript.semesters.filter((s) => s.semester === selectedSemFilter);
   }, [transcript, selectedSemFilter]);
 
-  const sgpaCalcResult = useMemo(() => {
-    const parsed = sgpaRows.map((row) => {
-      const credits = Number(row.credits);
-      const marks = Number(row.marks);
-      const safeCredits = !Number.isNaN(credits) && credits > 0 ? credits : 0;
-      const safeMarks = !Number.isNaN(marks) ? Math.max(0, Math.min(100, marks)) : 0;
-      const info = marksToGradeInfo(safeMarks);
-      return {
-        ...row,
-        safeCredits,
-        safeMarks,
-        letter: info.letter,
-        gradePoint: info.gradePoint,
-        creditPoints: round2(safeCredits * info.gradePoint),
-      };
-    });
-    const summary = calculateSgpa(
-      parsed.map((r) => ({ credits: r.safeCredits, gradePoint: r.gradePoint }))
-    );
-    return { rows: parsed, ...summary };
-  }, [sgpaRows]);
-
-  const cgpaCalcResult = useMemo(() => {
-    const parsed = cgpaRows.map((row) => {
-      const sgpa = Number(row.sgpa);
-      const credits = Number(row.credits);
-      return {
-        sgpa: !Number.isNaN(sgpa) ? Math.max(0, Math.min(10, sgpa)) : 0,
-        credits: !Number.isNaN(credits) && credits > 0 ? credits : 0,
-      };
-    });
-    return calculateCgpa(parsed);
-  }, [cgpaRows]);
-
   const liveFormGrade = useMemo(() => {
     const m = Number(formMarks);
     if (formMarks === '' || Number.isNaN(m)) return null;
@@ -201,15 +114,15 @@ export function SemesterGpaSection({
       setBanner({ type: 'error', text: 'Select a student first.' });
       return;
     }
-    if (!Number.isInteger(sem) || sem < 1 || sem > 12) {
-      setBanner({ type: 'error', text: 'Semester must be between 1 and 12.' });
+    if (formSemester === '' || !Number.isInteger(sem) || sem < 1 || sem > 12) {
+      setBanner({ type: 'error', text: 'Select a semester between 1 and 12.' });
       return;
     }
     if (!formCode.trim() || !formName.trim()) {
       setBanner({ type: 'error', text: 'Subject code and subject name are required.' });
       return;
     }
-    if (Number.isNaN(credits) || credits <= 0 || credits > 20) {
+    if (formCredits === '' || Number.isNaN(credits) || credits <= 0 || credits > 20) {
       setBanner({ type: 'error', text: 'Credits must be between 0.5 and 20.' });
       return;
     }
@@ -239,6 +152,7 @@ export function SemesterGpaSection({
       });
       setFormCode('');
       setFormName('');
+      setFormCredits('');
       setFormMarks('');
     } catch (err) {
       setBanner({
@@ -266,31 +180,6 @@ export function SemesterGpaSection({
         text: err instanceof Error ? err.message : 'Unable to delete semester record.',
       });
     }
-  }
-
-  function loadSemesterIntoSgpaCalc(semesterNum: number) {
-    const sem = transcript?.semesters.find((s) => s.semester === semesterNum);
-    if (!sem) return;
-    setSgpaRows(
-      sem.subjects.map((sub, idx) => ({
-        uid: Date.now() + idx,
-        name: `${sub.subjectCode} · ${sub.subjectName}`,
-        credits: String(sub.credits),
-        marks: String(sub.marks),
-      }))
-    );
-  }
-
-  function loadAllSemestersIntoCgpaCalc() {
-    if (!transcript || transcript.semesters.length === 0) return;
-    setCgpaRows(
-      transcript.semesters.map((s, idx) => ({
-        uid: Date.now() + idx,
-        label: `Semester ${s.semester}`,
-        sgpa: s.sgpa.toFixed(2),
-        credits: String(s.totalCredits),
-      }))
-    );
   }
 
   return (
@@ -361,7 +250,14 @@ export function SemesterGpaSection({
                   <Award className="w-4 h-4 text-blue-700" />
                 </div>
                 <div className="font-mono-data text-2xl font-bold text-blue-700">
-                  {transcript.cgpa.toFixed(2)} <span className="text-sm font-normal text-slate-500">/ 10</span>
+                  {transcript.totalSemesters > 0 ? (
+                    <>
+                      {transcript.cgpa.toFixed(2)}{' '}
+                      <span className="text-sm font-normal text-slate-500">/ 10</span>
+                    </>
+                  ) : (
+                    '—'
+                  )}
                 </div>
                 <div className="text-xs text-slate-600 mt-1">
                   {transcript.studentName} ({transcript.rollNumber})
@@ -376,7 +272,10 @@ export function SemesterGpaSection({
                 <div className="font-mono-data text-2xl font-bold text-indigo-700">
                   {transcript.totalSemesters}
                 </div>
-                <div className="text-xs text-slate-600 mt-1">{transcript.className}</div>
+                <div className="text-xs text-slate-600 mt-1">
+                  {transcript.className}
+                  {transcript.currentSemester ? ` · Current: Sem ${transcript.currentSemester}` : ''}
+                </div>
               </div>
 
               <div className="bg-gradient-to-br from-teal-50 to-white border border-teal-200 rounded-xl p-5">
@@ -385,7 +284,7 @@ export function SemesterGpaSection({
                   <BookOpenCheck className="w-4 h-4 text-teal-700" />
                 </div>
                 <div className="font-mono-data text-2xl font-bold text-teal-700">
-                  {transcript.totalCredits}
+                  {transcript.totalSemesters > 0 ? transcript.totalCredits : '—'}
                 </div>
                 <div className="text-xs text-slate-600 mt-1">Weighted credit total</div>
               </div>
@@ -396,7 +295,7 @@ export function SemesterGpaSection({
                   <TrendingUp className="w-4 h-4 text-emerald-700" />
                 </div>
                 <div className="font-mono-data text-2xl font-bold text-emerald-700">
-                  {(transcript.cgpa * 10).toFixed(1)}%
+                  {transcript.totalSemesters > 0 ? `${(transcript.cgpa * 10).toFixed(1)}%` : '—'}
                 </div>
                 <div className="text-xs text-slate-600 mt-1">Based on 10-point GPA scale</div>
               </div>
@@ -417,6 +316,7 @@ export function SemesterGpaSection({
                     onChange={(e) => setFormSemester(e.target.value)}
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white"
                   >
+                    <option value="">Select semester</option>
                     {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => (
                       <option key={n} value={String(n)}>
                         Semester {n}
@@ -430,7 +330,7 @@ export function SemesterGpaSection({
                     type="text"
                     value={formCode}
                     onChange={(e) => setFormCode(e.target.value)}
-                    placeholder="e.g., CS501"
+                    placeholder="Enter code"
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                   />
                 </div>
@@ -440,7 +340,7 @@ export function SemesterGpaSection({
                     type="text"
                     value={formName}
                     onChange={(e) => setFormName(e.target.value)}
-                    placeholder="e.g., Machine Learning"
+                    placeholder="Enter subject name"
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                   />
                 </div>
@@ -453,6 +353,7 @@ export function SemesterGpaSection({
                     step="0.5"
                     value={formCredits}
                     onChange={(e) => setFormCredits(e.target.value)}
+                    placeholder="Credits"
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                   />
                 </div>
@@ -472,7 +373,7 @@ export function SemesterGpaSection({
                     step="0.5"
                     value={formMarks}
                     onChange={(e) => setFormMarks(e.target.value)}
-                    placeholder="86"
+                    placeholder="0–100"
                     className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
                   />
                 </div>
@@ -566,16 +467,6 @@ export function SemesterGpaSection({
                         <span className="px-2.5 py-1 rounded-md bg-blue-700 text-white font-mono-data font-bold">
                           SGPA: {sem.sgpa.toFixed(2)}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCalcTab('sgpa');
-                            loadSemesterIntoSgpaCalc(sem.semester);
-                          }}
-                          className="text-xs font-semibold text-blue-700 hover:underline whitespace-nowrap"
-                        >
-                          Simulate in Calculator
-                        </button>
                       </div>
                     </div>
 
@@ -653,399 +544,6 @@ export function SemesterGpaSection({
                     </div>
                   </div>
                 ))}
-              </div>
-            )}
-          </section>
-
-          {/* Interactive SGPA & CGPA Calculator */}
-          <section className="bg-white border border-blue-100 rounded-xl p-6 shadow-sm space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-start gap-2.5">
-                <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 flex items-center justify-center shrink-0">
-                  <Calculator className="w-4 h-4" />
-                </div>
-                <div>
-                  <h2 className="font-display text-base font-bold text-slate-900">
-                    SGPA &amp; CGPA Calculator
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Calculate semester SGPA from subject credits and marks, or compute overall CGPA across semesters.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-lg">
-                <button
-                  type="button"
-                  onClick={() => setCalcTab('sgpa')}
-                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-                    calcTab === 'sgpa'
-                      ? 'bg-white text-blue-800 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  SGPA Calculator
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setCalcTab('cgpa')}
-                  className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
-                    calcTab === 'cgpa'
-                      ? 'bg-white text-blue-800 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  CGPA Calculator
-                </button>
-              </div>
-            </div>
-
-            {calcTab === 'sgpa' ? (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setSgpaRows((prev) => [
-                            ...prev,
-                            {
-                              uid: Date.now(),
-                              name: `Subject ${prev.length + 1}`,
-                              credits: '3',
-                              marks: '80',
-                            },
-                          ])
-                        }
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 whitespace-nowrap"
-                      >
-                        <Plus className="w-3.5 h-3.5" /> Add Subject
-                      </button>
-                      {transcript && transcript.semesters.length > 0 && (
-                        <select
-                          aria-label="Load saved semester into calculator"
-                          defaultValue=""
-                          onChange={(e) => {
-                            const val = Number(e.target.value);
-                            if (val) loadSemesterIntoSgpaCalc(val);
-                            e.target.value = '';
-                          }}
-                          className="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg"
-                        >
-                          <option value="">Load Saved Semester...</option>
-                          {transcript.semesters.map((s) => (
-                            <option key={s.semester} value={s.semester}>
-                              Load Semester {s.semester} (SGPA {s.sgpa.toFixed(2)})
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSgpaRows([
-                          { uid: Date.now(), name: '', credits: '', marks: '' },
-                        ])
-                      }
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:text-slate-900"
-                    >
-                      <RotateCcw className="w-3.5 h-3.5" /> Reset
-                    </button>
-                  </div>
-
-                  <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="bg-slate-50 border-b border-slate-200 text-left text-xs font-semibold text-slate-600">
-                          <th className="py-2.5 px-3">Subject</th>
-                          <th className="py-2.5 px-2 w-24">Credits</th>
-                          <th className="py-2.5 px-2 w-24">Marks</th>
-                          <th className="py-2.5 px-2">Grade</th>
-                          <th className="py-2.5 px-2">GP</th>
-                          <th className="py-2.5 px-2">Pts</th>
-                          <th className="py-2.5 px-2"></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {sgpaCalcResult.rows.map((row) => (
-                          <tr key={row.uid} className="border-b border-slate-100 last:border-b-0">
-                            <td className="py-2 px-3">
-                              <input
-                                type="text"
-                                value={row.name}
-                                onChange={(e) =>
-                                  setSgpaRows((prev) =>
-                                    prev.map((r) => (r.uid === row.uid ? { ...r, name: e.target.value } : r))
-                                  )
-                                }
-                                className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-md"
-                              />
-                            </td>
-                            <td className="py-2 px-2">
-                              <input
-                                type="number"
-                                min="0.5"
-                                max="20"
-                                step="0.5"
-                                value={row.credits}
-                                onChange={(e) =>
-                                  setSgpaRows((prev) =>
-                                    prev.map((r) => (r.uid === row.uid ? { ...r, credits: e.target.value } : r))
-                                  )
-                                }
-                                className="w-full px-2 py-1.5 text-xs font-mono-data border border-slate-200 rounded-md"
-                              />
-                            </td>
-                            <td className="py-2 px-2">
-                              <input
-                                type="number"
-                                min="0"
-                                max="100"
-                                step="1"
-                                value={row.marks}
-                                onChange={(e) =>
-                                  setSgpaRows((prev) =>
-                                    prev.map((r) => (r.uid === row.uid ? { ...r, marks: e.target.value } : r))
-                                  )
-                                }
-                                className="w-full px-2 py-1.5 text-xs font-mono-data border border-slate-200 rounded-md"
-                              />
-                            </td>
-                            <td
-                              className={`py-2 px-2 font-mono-data text-xs font-bold ${
-                                row.gradePoint === 0 ? 'text-red-700' : 'text-slate-900'
-                              }`}
-                            >
-                              {row.letter}
-                            </td>
-                            <td className="py-2 px-2 font-mono-data text-xs">{row.gradePoint}</td>
-                            <td className="py-2 px-2 font-mono-data text-xs font-semibold text-blue-700">
-                              {row.creditPoints}
-                            </td>
-                            <td className="py-2 px-2 text-right">
-                              {sgpaRows.length > 1 && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setSgpaRows((prev) => prev.filter((r) => r.uid !== row.uid))
-                                  }
-                                  className="text-red-600 hover:text-red-800 p-1"
-                                  title="Remove row"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* Live SGPA Output Card + Grade Scale */}
-                <div className="space-y-4">
-                  <div className="bg-gradient-to-br from-blue-700 to-indigo-800 text-white rounded-xl p-5">
-                    <div className="text-xs font-medium text-blue-100">Calculated SGPA</div>
-                    <div className="font-mono-data text-3xl font-bold mt-1">
-                      {sgpaCalcResult.sgpa.toFixed(2)}{' '}
-                      <span className="text-sm font-normal text-blue-200">/ 10.00</span>
-                    </div>
-                    <div className="mt-4 pt-3 border-t border-white/20 grid grid-cols-2 gap-3 text-xs">
-                      <div>
-                        <div className="text-blue-200">Total Credits</div>
-                        <div className="font-mono-data font-bold text-sm mt-0.5">
-                          {sgpaCalcResult.totalCredits}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-blue-200">Credit Points</div>
-                        <div className="font-mono-data font-bold text-sm mt-0.5">
-                          {sgpaCalcResult.totalCreditPoints}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="border border-slate-200 rounded-xl p-4 bg-slate-50">
-                    <div className="text-xs font-bold text-slate-800 mb-2">
-                      10-Point Grade Scale
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5 text-xs">
-                      {GRADE_SCALE.map((g) => (
-                        <div
-                          key={g.letter}
-                          className="flex items-center justify-between bg-white px-2.5 py-1 rounded border border-slate-200"
-                        >
-                          <span className="font-mono-data font-bold text-slate-800">{g.letter}</span>
-                          <span className="text-slate-500">{g.label}</span>
-                          <span className="font-mono-data font-semibold text-blue-700">
-                            {g.gradePoint}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <div className="lg:col-span-2 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setCgpaRows((prev) => [
-                            ...prev,
-                            {
-                              uid: Date.now(),
-                              label: `Semester ${prev.length + 1}`,
-                              sgpa: '8.50',
-                              credits: '20',
-                            },
-                          ])
-                        }
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 whitespace-nowrap"
-                      >
-                        <Plus className="w-3.5 h-3.5" /> Add Semester
-                      </button>
-                      {transcript && transcript.semesters.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={loadAllSemestersIntoCgpaCalc}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-800 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 whitespace-nowrap"
-                        >
-                          Load Saved Semesters
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="overflow-x-auto border border-slate-200 rounded-xl">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="bg-slate-50 border-b border-slate-200 text-left text-xs font-semibold text-slate-600">
-                          <th className="py-2.5 px-3">Semester</th>
-                          <th className="py-2.5 px-3 w-36">SGPA (0–10)</th>
-                          <th className="py-2.5 px-3 w-36">Total Credits</th>
-                          <th className="py-2.5 px-3">Weighted Pts</th>
-                          <th className="py-2.5 px-3"></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {cgpaRows.map((row) => {
-                          const sVal = Math.max(0, Math.min(10, Number(row.sgpa) || 0));
-                          const cVal = Math.max(0, Number(row.credits) || 0);
-                          return (
-                            <tr key={row.uid} className="border-b border-slate-100 last:border-b-0">
-                              <td className="py-2 px-3">
-                                <input
-                                  type="text"
-                                  value={row.label}
-                                  onChange={(e) =>
-                                    setCgpaRows((prev) =>
-                                      prev.map((r) => (r.uid === row.uid ? { ...r, label: e.target.value } : r))
-                                    )
-                                  }
-                                  className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-md"
-                                />
-                              </td>
-                              <td className="py-2 px-3">
-                                <input
-                                  type="number"
-                                  min="0"
-                                  max="10"
-                                  step="0.01"
-                                  value={row.sgpa}
-                                  onChange={(e) =>
-                                    setCgpaRows((prev) =>
-                                      prev.map((r) => (r.uid === row.uid ? { ...r, sgpa: e.target.value } : r))
-                                    )
-                                  }
-                                  className="w-full px-2.5 py-1.5 text-xs font-mono-data border border-slate-200 rounded-md"
-                                />
-                              </td>
-                              <td className="py-2 px-3">
-                                <input
-                                  type="number"
-                                  min="1"
-                                  max="40"
-                                  step="0.5"
-                                  value={row.credits}
-                                  onChange={(e) =>
-                                    setCgpaRows((prev) =>
-                                      prev.map((r) => (r.uid === row.uid ? { ...r, credits: e.target.value } : r))
-                                    )
-                                  }
-                                  className="w-full px-2.5 py-1.5 text-xs font-mono-data border border-slate-200 rounded-md"
-                                />
-                              </td>
-                              <td className="py-2 px-3 font-mono-data text-xs font-semibold text-blue-700">
-                                {round2(sVal * cVal).toFixed(2)}
-                              </td>
-                              <td className="py-2 px-3 text-right">
-                                {cgpaRows.length > 1 && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setCgpaRows((prev) => prev.filter((r) => r.uid !== row.uid))
-                                    }
-                                    className="text-red-600 hover:text-red-800 p-1"
-                                    title="Remove semester"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* Live CGPA Output Card */}
-                <div className="space-y-4">
-                  <div className="bg-gradient-to-br from-teal-700 to-blue-800 text-white rounded-xl p-5">
-                    <div className="text-xs font-medium text-teal-100">Calculated Cumulative CGPA</div>
-                    <div className="font-mono-data text-3xl font-bold mt-1">
-                      {cgpaCalcResult.cgpa.toFixed(2)}{' '}
-                      <span className="text-sm font-normal text-teal-200">/ 10.00</span>
-                    </div>
-                    <div className="mt-4 pt-3 border-t border-white/20 grid grid-cols-2 gap-3 text-xs">
-                      <div>
-                        <div className="text-teal-100">Total Credits</div>
-                        <div className="font-mono-data font-bold text-sm mt-0.5">
-                          {cgpaCalcResult.totalCredits}
-                        </div>
-                      </div>
-                      <div>
-                        <div className="text-teal-100">Equivalent %</div>
-                        <div className="font-mono-data font-bold text-sm mt-0.5">
-                          {(cgpaCalcResult.cgpa * 10).toFixed(1)}%
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="border border-slate-200 rounded-xl p-4 bg-slate-50 text-xs text-slate-600 leading-relaxed">
-                    <div className="font-bold text-slate-800 mb-1">Formula Used</div>
-                    <p>
-                      <span className="font-mono-data text-slate-900">
-                        SGPA = Σ(Credits × Grade Point) / Σ(Credits)
-                      </span>
-                    </p>
-                    <p className="mt-1">
-                      <span className="font-mono-data text-slate-900">
-                        CGPA = Σ(Sem SGPA × Sem Credits) / Σ(Total Credits)
-                      </span>
-                    </p>
-                  </div>
-                </div>
               </div>
             )}
           </section>

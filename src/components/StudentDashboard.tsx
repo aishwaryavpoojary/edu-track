@@ -320,7 +320,11 @@ export function StudentDashboard({ session, onLogout, onForbidden }: StudentDash
                       </h1>
                       <p className="text-sm text-blue-100 mt-1">
                         USN: <span className="font-mono-data font-semibold text-white">{profile.rollNumber}</span>{' '}
-                        <span aria-hidden="true">·</span> Branch: {profile.className}
+                        <span aria-hidden="true">·</span> Branch: {profile.className}{' '}
+                        <span aria-hidden="true">·</span> Semester:{' '}
+                        <span className="font-semibold text-white">
+                          {profile.semester ? `Semester ${profile.semester}` : 'Not set'}
+                        </span>
                       </p>
                     </div>
                   </section>
@@ -365,6 +369,11 @@ export function StudentDashboard({ session, onLogout, onForbidden }: StudentDash
                       </div>
                       <div className="font-mono-data text-2xl font-bold text-slate-900">
                         {profile.grade}
+                        {profile.totalMax > 0 && (
+                          <span className="ml-2 text-sm font-semibold text-blue-700">
+                            · SGPA {profile.sgpa.toFixed(2)}
+                          </span>
+                        )}
                       </div>
                       <div className="mt-1">
                         {profile.status === 'Pass' ? (
@@ -387,10 +396,12 @@ export function StudentDashboard({ session, onLogout, onForbidden }: StudentDash
                         <Award className="w-4 h-4 text-indigo-700" />
                       </div>
                       <div className="font-mono-data text-2xl font-bold text-indigo-700">
-                        #{profile.classRank}
+                        {profile.totalMax > 0 ? `#${profile.classRank}` : '—'}
                       </div>
                       <div className="text-xs text-slate-600 mt-1">
-                        Out of {profile.totalStudents} students
+                        {profile.totalMax > 0
+                          ? `Out of ${profile.totalStudents} students`
+                          : 'Marks pending'}
                       </div>
                     </div>
 
@@ -504,7 +515,7 @@ export function StudentDashboard({ session, onLogout, onForbidden }: StudentDash
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 pt-6">
                       <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
                         <div className="text-xs font-medium text-slate-500 mb-1">Name</div>
                         <div className="text-sm font-bold text-slate-900">{profile.name}</div>
@@ -518,6 +529,12 @@ export function StudentDashboard({ session, onLogout, onForbidden }: StudentDash
                       <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
                         <div className="text-xs font-medium text-slate-500 mb-1">Branch</div>
                         <div className="text-sm font-bold text-slate-900">{profile.className}</div>
+                      </div>
+                      <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
+                        <div className="text-xs font-medium text-slate-500 mb-1">Current Semester</div>
+                        <div className="text-sm font-bold text-slate-900">
+                          {profile.semester ? `Semester ${profile.semester}` : 'Not set by teacher'}
+                        </div>
                       </div>
                       <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
                         <div className="text-xs font-medium text-slate-500 mb-1">Username</div>
@@ -609,7 +626,7 @@ export function StudentDashboard({ session, onLogout, onForbidden }: StudentDash
                       Performance Across Exams
                     </h2>
                     <p className="text-xs text-slate-500 mb-4">
-                      Average score progression from Unit Test 1 through Assignment.
+                      Average score progression across teacher-entered tests and assessments.
                     </p>
                     {profile.totalMax === 0 ? (
                       <div className="h-64 flex items-center justify-center text-sm text-slate-500 border border-dashed border-slate-200 rounded-lg">
@@ -664,18 +681,25 @@ export function StudentDashboard({ session, onLogout, onForbidden }: StudentDash
                           Subject-wise Marks &amp; Attendance
                         </h2>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          Scores across Unit Test 1, Unit Test 2, Midterm, Final, and Assignment.
+                          {(profile.examNames || []).length > 0
+                            ? `Scores across ${profile.examNames.join(', ')}.`
+                            : 'Scores will appear here once your teacher records tests.'}
                         </p>
                       </div>
-                      <div className="relative w-full sm:w-64">
-                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-                        <input
-                          type="text"
-                          value={subjectSearch}
-                          onChange={(e) => setSubjectSearch(e.target.value)}
-                          placeholder="Filter subjects..."
-                          className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
-                        />
+                      <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+                        <div className="px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200 font-mono-data text-xs font-bold text-blue-800 whitespace-nowrap">
+                          SGPA: {profile.totalMax > 0 ? `${profile.sgpa.toFixed(2)} / 10` : '—'}
+                        </div>
+                        <div className="relative flex-1 sm:w-64">
+                          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                          <input
+                            type="text"
+                            value={subjectSearch}
+                            onChange={(e) => setSubjectSearch(e.target.value)}
+                            placeholder="Filter subjects..."
+                            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+                          />
+                        </div>
                       </div>
                     </div>
 
@@ -688,17 +712,19 @@ export function StudentDashboard({ session, onLogout, onForbidden }: StudentDash
                                 Subject <ArrowUpDown className="w-3 h-3" />
                               </span>
                             </th>
-                            <th className="py-3 px-2">UT 1</th>
-                            <th className="py-3 px-2">UT 2</th>
-                            <th className="py-3 px-2">Midterm</th>
-                            <th className="py-3 px-2">Final</th>
-                            <th className="py-3 px-2">Assign.</th>
+                            <th className="py-3 px-2">Credits</th>
+                            {(profile.examNames || []).map((examName) => (
+                              <th key={examName} className="py-3 px-2 whitespace-nowrap">
+                                {examName}
+                              </th>
+                            ))}
                             <th className="py-3 px-2 cursor-pointer" onClick={() => toggleSort('averagePercentage')}>
                               <span className="inline-flex items-center gap-1">
                                 Avg % <ArrowUpDown className="w-3 h-3" />
                               </span>
                             </th>
                             <th className="py-3 px-2">Grade</th>
+                            <th className="py-3 px-2">GP</th>
                             <th className="py-3 px-2 cursor-pointer" onClick={() => toggleSort('attendancePercentage')}>
                               <span className="inline-flex items-center gap-1">
                                 Attendance <ArrowUpDown className="w-3 h-3" />
@@ -719,15 +745,24 @@ export function StudentDashboard({ session, onLogout, onForbidden }: StudentDash
                                 </span>
                                 <span className="font-medium text-slate-900">{row.subjectName}</span>
                               </td>
-                              <td className="py-3 px-2 font-mono-data">{row.UNIT_TEST_1 ?? '-'}</td>
-                              <td className="py-3 px-2 font-mono-data">{row.UNIT_TEST_2 ?? '-'}</td>
-                              <td className="py-3 px-2 font-mono-data">{row.MIDTERM ?? '-'}</td>
-                              <td className="py-3 px-2 font-mono-data">{row.FINAL ?? '-'}</td>
-                              <td className="py-3 px-2 font-mono-data">{row.ASSIGNMENT ?? '-'}</td>
+                              <td className="py-3 px-2 font-mono-data text-xs text-slate-600">
+                                {row.credits ?? 4}
+                              </td>
+                              {(profile.examNames || []).map((examName) => {
+                                const score = row.examScores?.[examName] ?? null;
+                                return (
+                                  <td key={examName} className="py-3 px-2 font-mono-data whitespace-nowrap">
+                                    {score ? `${score.obtained}/${score.max}` : '-'}
+                                  </td>
+                                );
+                              })}
                               <td className={`py-3 px-2 font-mono-data font-semibold ${row.weak ? 'text-red-700' : 'text-blue-700'}`}>
                                 {row.averagePercentage !== null ? `${row.averagePercentage}%` : '-'}
                               </td>
                               <td className="py-3 px-2 font-mono-data">{row.grade}</td>
+                              <td className="py-3 px-2 font-mono-data text-xs font-semibold text-blue-700">
+                                {row.gradePoint !== null && row.gradePoint !== undefined ? row.gradePoint : '-'}
+                              </td>
                               <td
                                 className={`py-3 px-2 font-mono-data ${
                                   row.attendancePercentage !== null && row.attendancePercentage < 75

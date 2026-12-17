@@ -1,0 +1,124 @@
+{
+  "secretSeed": "6334ae401596fe331c0f237ecff8d0cfa0e1225eaec6f12ba9740561b45cf61e",
+  "nextStudentId": 3,
+  "nextSubjectId": 7,
+  "nextRemarkId": 1,
+  "nextSemesterRecordId": 3,
+  "users": [
+    {
+      "id": "66771791-014a-4028-b365-7d35a33ae7cf",
+      "username": "csd",
+      "passwordHash": "$2b$10$Ssg.69.uQ4NXZ4DNh71HAeqdbhRssDuDSJ1fMmZ/AreaE6npTkLLi",
+      "role": "TEACHER",
+      "fullName": "csd",
+      "createdAt": "2026-12-16T16:24:09.956Z"
+    },
+    {
+      "id": "a6dd80cb-1f08-406b-8e91-7ecfc9be7fc8",
+      "username": "1mp25cg004",
+      "passwordHash": "$2b$10$wy.VfC..ckZ..haTGjn4yuXZ9HdrB.bN3W1rqIxBIkVzmgwTLc4Gu",
+      "role": "STUDENT",
+      "fullName": "aishwarya v poojary",
+      "createdAt": "2026-12-16T16:25:05.398Z"
+    },
+    {
+      "id": "1849dfa8-c1a2-419e-8501-1e7996a997c6",
+      "username": "prof_test",
+      "passwordHash": "$2b$10$8SKXXgetPLkhLbvOkFqFguL0oWRQH6Y8krxr/9oah4NcVDkN.Lm1S",
+      "role": "TEACHER",
+      "fullName": "Test Teacher",
+      "createdAt": "2026-12-16T16:32:09.112Z"
+    },
+    {
+      "id": "587bfb98-24f9-441d-8b6d-a8a0ec196142",
+      "username": "asha_rao",
+      "passwordHash": "$2b$10$cbb3UGTLFdhUna8ul.t5sOeSZDwjaPDw4oMcutw5ILfr0Fsn9BJwe",
+      "role": "STUDENT",
+      "fullName": "Asha Rao",
+      "createdAt": "2026-12-16T16:32:09.267Z"
+    }
+  ],
+  "students": [
+    {
+      "id": 1,
+      "user_id": "a6dd80cb-1f08-406b-8e91-7ecfc9be7fc8",
+      "teacher_user_id": "66771791-014a-4028-b365-7d35a33ae7cf",
+      "name": "aishwarya v poojary",
+      "roll_number": "1MP25CG004",
+      "class_name": "CSD",
+      "photo_url": null,
+      "password_enc": "k+pMviBHquC+LJdU.xG9aVTgbxOqjdK4lSeEnBg==.SvqxVht6"
+    },
+    {
+      "id": 2,
+      "user_id": "587bfb98-24f9-441d-8b6d-a8a0ec196142",
+      "teacher_user_id": "1849dfa8-c1a2-419e-8501-1e7996a997c6",
+      "name": "Asha Rao",
+      "roll_number": "CS101",
+      "class_name": "CSE Sem 3",
+      "photo_url": null,
+      "password_enc": "Bly0tciVGJSRirL0.2JQQUatwCQYDQGPRzHyo+A==.V82mhIsum+4rPt8="
+    }
+  ],
+  "subjects": [
+    {
+      "id": 3,
+      "teacher_user_id": "66771791-014a-4028-b365-7d35a33ae7cf",
+      "code": "1BMATHCS301",
+      "name": "MATHS",
+      "credits": 4
+    },
+    {
+      "id": 4,
+      "teacher_user_id": "66771791-014a-4028-b365-7d35a33ae7cf",
+      "code": "BCS302",
+      "name": "JAVA",
+      "credits": 4
+    },
+    {
+      "id": 5,
+      "teacher_user_id": "66771791-014a-4028-b365-7d35a33ae7cf",
+      "code": "BCS303",
+      "name": "DDCO",
+      "credits": 4
+    },
+    {
+      "id": 6,
+      "teacher_user_id": "1849dfa8-c1a2-419e-8501-1e7996a997c6",
+      "code": "CS301",
+      "name": "Data Structures",
+      "credits": 4
+    }
+  ],
+  "marks": [
+    {
+      "student_id": 2,
+      "subject_id": 6,
+      "exam_type": "SEE",
+      "marks_obtained": 80,
+      "max_marks": 100
+    }
+  ],
+  "attendance": [],
+  "remarks": [],
+  "semesterRecords": [
+    {
+      "id": 1,
+      "student_id": 2,
+      "semester": 1,
+      "subject_code": "MA101",
+      "subject_name": "Calculus",
+      "credits": 4,
+      "marks": 92
+    },
+    {
+      "id": 2,
+      "student_id": 2,
+      "semester": 2,
+      "subject_code": "CS201",
+      "subject_name": "Algorithms",
+      "credits": 4,
+      "marks": 85
+    }
+  ]
+}

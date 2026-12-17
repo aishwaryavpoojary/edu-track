@@ -11,7 +11,7 @@ create table if not exists public.user_profiles (
   username text not null,
   username_lower text generated always as (lower(username)) stored,
   auth_email text not null,
-  role text not null check (role in ('ADMIN', 'TEACHER', 'STUDENT')),
+  role text not null check (role in ('TEACHER', 'STUDENT')),
   full_name text,
   created_at timestamptz not null default now()
 );
@@ -31,11 +31,16 @@ create table if not exists public.students (
   name text not null,
   roll_number text not null,
   class_name text not null,
+  semester integer check (semester is null or (semester >= 1 and semester <= 12)),
   photo_url text,
   password_enc text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.students add column if not exists semester integer;
+alter table public.students drop constraint if exists students_semester_check;
+alter table public.students add constraint students_semester_check check (semester is null or (semester >= 1 and semester <= 12));
 
 -- Every student must have a unique USN / roll number
 create unique index if not exists students_roll_number_upper_idx
@@ -60,31 +65,21 @@ create index if not exists subjects_teacher_user_id_idx
   on public.subjects (teacher_user_id);
 
 -- 4. Marks Table
--- Supports existing 5 exam types (UNIT_TEST_1, UNIT_TEST_2, MIDTERM, FINAL, ASSIGNMENT)
--- as well as IA1, IA2, IA3, SEE if used directly.
+-- Supports custom test/exam names entered by teachers (e.g., IA 1, Quiz 1, SEE, Unit Test 1, etc.)
 -- ----------------------------------------------------------------------------
 create table if not exists public.marks (
   id bigint generated always as identity primary key,
   student_id bigint not null references public.students(id) on delete cascade,
   subject_id bigint not null references public.subjects(id) on delete cascade,
-  exam_type text not null check (
-    exam_type in (
-      'UNIT_TEST_1',
-      'UNIT_TEST_2',
-      'MIDTERM',
-      'FINAL',
-      'ASSIGNMENT',
-      'IA1',
-      'IA2',
-      'IA3',
-      'SEE'
-    )
-  ),
+  exam_type text not null check (length(trim(exam_type)) > 0),
   marks_obtained numeric(6,2) not null check (marks_obtained >= 0),
   max_marks numeric(6,2) not null default 100 check (max_marks > 0 and marks_obtained <= max_marks),
   updated_at timestamptz not null default now(),
   unique (student_id, subject_id, exam_type)
 );
+
+alter table public.marks drop constraint if exists marks_exam_type_check;
+alter table public.marks add constraint marks_exam_type_nonempty_check check (length(trim(exam_type)) > 0);
 
 create index if not exists marks_student_id_idx on public.marks (student_id);
 create index if not exists marks_subject_id_idx on public.marks (subject_id);
@@ -142,15 +137,7 @@ as $$
   select role from public.user_profiles where id = auth.uid();
 $$;
 
-create or replace function public.is_admin()
-returns boolean
-language sql
-stable
-security definer
-set search_path = public
-as $$
-  select coalesce((select role = 'ADMIN' from public.user_profiles where id = auth.uid()), false);
-$$;
+drop function if exists public.is_admin();
 
 create or replace function public.is_teacher_of_student(target_student_id bigint)
 returns boolean
@@ -211,6 +198,7 @@ alter table public.semester_records enable row level security;
 -- 10. Drop existing policies cleanly so script is idempotent
 -- ----------------------------------------------------------------------------
 drop policy if exists "profiles_select_self_or_admin_or_teacher" on public.user_profiles;
+drop policy if exists "profiles_select_self_or_teacher" on public.user_profiles;
 drop policy if exists "profiles_update_self_or_admin" on public.user_profiles;
 drop policy if exists "profiles_admin_all" on public.user_profiles;
 
@@ -244,12 +232,11 @@ drop policy if exists "semester_records_student_select_own" on public.semester_r
 
 -- 11. Policies: user_profiles
 -- ----------------------------------------------------------------------------
-create policy "profiles_select_self_or_admin_or_teacher"
+create policy "profiles_select_self_or_teacher"
   on public.user_profiles for select
   to authenticated
   using (
     id = auth.uid()
-    or public.is_admin()
     or exists (
       select 1 from public.students s
       where s.user_id = user_profiles.id
@@ -257,19 +244,8 @@ create policy "profiles_select_self_or_admin_or_teacher"
     )
   );
 
-create policy "profiles_admin_all"
-  on public.user_profiles for all
-  to authenticated
-  using (public.is_admin())
-  with check (public.is_admin());
-
 -- 12. Policies: students
 -- ----------------------------------------------------------------------------
-create policy "students_admin_all"
-  on public.students for all
-  to authenticated
-  using (public.is_admin())
-  with check (public.is_admin());
 
 create policy "students_teacher_select"
   on public.students for select
@@ -310,11 +286,6 @@ create policy "students_self_update_photo"
 
 -- 13. Policies: subjects
 -- ----------------------------------------------------------------------------
-create policy "subjects_admin_all"
-  on public.subjects for all
-  to authenticated
-  using (public.is_admin())
-  with check (public.is_admin());
 
 create policy "subjects_teacher_manage"
   on public.subjects for all
@@ -338,11 +309,6 @@ create policy "subjects_student_select"
 
 -- 14. Policies: marks (Strictly NO student insert/update/delete; students read ONLY their own)
 -- ----------------------------------------------------------------------------
-create policy "marks_admin_all"
-  on public.marks for all
-  to authenticated
-  using (public.is_admin())
-  with check (public.is_admin());
 
 create policy "marks_teacher_manage"
   on public.marks for all
@@ -360,11 +326,6 @@ create policy "marks_student_select_own"
 
 -- 15. Policies: attendance (Strictly NO student insert/update/delete; students read ONLY their own)
 -- ----------------------------------------------------------------------------
-create policy "attendance_admin_all"
-  on public.attendance for all
-  to authenticated
-  using (public.is_admin())
-  with check (public.is_admin());
 
 create policy "attendance_teacher_manage"
   on public.attendance for all
@@ -382,11 +343,6 @@ create policy "attendance_student_select_own"
 
 -- 16. Policies: remarks (Strictly NO student insert/update/delete; students read ONLY their own)
 -- ----------------------------------------------------------------------------
-create policy "remarks_admin_all"
-  on public.remarks for all
-  to authenticated
-  using (public.is_admin())
-  with check (public.is_admin());
 
 create policy "remarks_teacher_manage"
   on public.remarks for all
@@ -404,11 +360,6 @@ create policy "remarks_student_select_own"
 
 -- 17. Policies: semester_records (Strictly NO student insert/update/delete; students read ONLY their own)
 -- ----------------------------------------------------------------------------
-create policy "semester_records_admin_all"
-  on public.semester_records for all
-  to authenticated
-  using (public.is_admin())
-  with check (public.is_admin());
 
 create policy "semester_records_teacher_manage"
   on public.semester_records for all

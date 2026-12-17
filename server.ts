@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 import express from 'express';
 import dotenv from 'dotenv';
@@ -10,9 +11,12 @@ const PORT = Number(process.env.PORT) || 3000;
 async function startServer() {
   const app = createApp();
 
-  // Vite dev middleware or production static serving
-  const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.K_SERVICE);
-  if (!isProduction) {
+  const distPath = path.resolve(process.cwd(), 'dist');
+  const distIndexPath = path.join(distPath, 'index.html');
+  const shouldServeBuilt =
+    process.env.NODE_ENV === 'production' && fs.existsSync(distIndexPath);
+
+  if (!shouldServeBuilt) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -20,10 +24,9 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.resolve(process.cwd(), 'dist');
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+      res.sendFile(distIndexPath);
     });
   }
 

@@ -33,9 +33,9 @@ export function AccessDenied({ role, onReturnDashboard, onLogout }: AccessDenied
           </h1>
           <p className="text-sm text-slate-600 mb-6 leading-relaxed">
             {role === 'STUDENT'
-              ? 'Student accounts have read-only access to their own academic records and cannot open Teacher or Administrator pages.'
+              ? 'Student accounts have read-only access to their own academic records and cannot open Teacher pages.'
               : role === 'TEACHER'
-                ? 'Teacher accounts can only manage their assigned class records and cannot access Administrator tools.'
+                ? 'Teacher accounts can only access their assigned class management dashboard.'
                 : 'You do not have permission to view the requested page.'}
           </p>
           <div className="flex items-center justify-center gap-3">

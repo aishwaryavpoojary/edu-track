@@ -1,4 +1,4 @@
-export type UserRole = 'ADMIN' | 'TEACHER' | 'STUDENT';
+export type UserRole = 'TEACHER' | 'STUDENT';
 
 export interface UserInfo {
   username: string;
@@ -18,18 +18,22 @@ export interface Subject {
   credits?: number;
 }
 
+export interface ExamScoreEntry {
+  obtained: number;
+  max: number;
+}
+
 export interface SubjectRow {
   subjectId: number;
   subjectCode: string;
   subjectName: string;
   credits?: number;
-  UNIT_TEST_1: number | null;
-  UNIT_TEST_2: number | null;
-  MIDTERM: number | null;
-  FINAL: number | null;
-  ASSIGNMENT: number | null;
+  examScores: Record<string, ExamScoreEntry | null>;
   averagePercentage: number | null;
   grade: string;
+  gpaGrade?: string;
+  gradePoint?: number | null;
+  creditPoints?: number | null;
   weak: boolean;
   attendancePercentage: number | null;
 }
@@ -39,6 +43,7 @@ export interface StudentSummary {
   name: string;
   rollNumber: string;
   className: string;
+  semester: number | null;
   username: string;
   hasPassword: boolean;
   photoUrl: string | null;
@@ -47,6 +52,9 @@ export interface StudentSummary {
   totalMax: number;
   overallPercentage: number;
   grade: string;
+  sgpa: number;
+  scoredCredits: number;
+  totalCreditPoints: number;
   status: 'Pass' | 'Fail' | 'Pending';
   overallAttendance: number;
   hasAttendance?: boolean;
@@ -72,9 +80,11 @@ export interface TeacherDashboardData {
   studentsNeedingAttention: StudentSummary[];
   students: StudentSummary[];
   subjects: Subject[];
+  examNames: string[];
 }
 
 export interface StudentProfileData extends StudentSummary {
+  examNames: string[];
   classRank: number;
   totalStudents: number;
   remarks: RemarkItem[];
@@ -108,42 +118,9 @@ export interface SemesterTranscript {
   studentName: string;
   rollNumber: string;
   className: string;
+  currentSemester?: number | null;
   cgpa: number;
   totalCredits: number;
   totalSemesters: number;
   semesters: SemesterSummary[];
-}
-
-export interface AdminUserItem {
-  id: string;
-  username: string;
-  fullName: string;
-  createdAt: string;
-}
-
-export interface AdminTeacherItem extends AdminUserItem {
-  studentCount: number;
-  subjectCount: number;
-}
-
-export interface AdminStudentItem {
-  id: number;
-  name: string;
-  rollNumber: string;
-  className: string;
-  username: string;
-  teacherUserId: string;
-  teacherUsername: string;
-  overallPercentage: number | null;
-  grade: string;
-}
-
-export interface AdminDashboardData {
-  totalAdmins: number;
-  totalTeachers: number;
-  totalStudents: number;
-  totalSubjects: number;
-  admins: AdminUserItem[];
-  teachers: AdminTeacherItem[];
-  students: AdminStudentItem[];
 }
